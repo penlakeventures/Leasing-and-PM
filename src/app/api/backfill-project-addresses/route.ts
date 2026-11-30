@@ -11,14 +11,17 @@ import { prisma } from "@/lib/prisma";
 // protected by normal login (src/proxy.ts), just visit this URL while
 // signed in. Safe to run more than once — each project is only ever set
 // to its own fixed value below.
+// Abbreviated per Calgary civic-address convention — "Avenue"/"Street" as
+// AVE/ST and the quadrant as a short form, both all caps (e.g. "AVE SW",
+// not "Avenue Southwest").
 const PROJECT_ADDRESSES: Record<string, string> = {
-  Killarney23: "3756 23 Avenue Southwest",
-  Glenbrook30: "3912 30th Avenue Southwest",
-  Killarney26: "3216 26th Ave Southwest",
-  Killarney25: "3112 25th Avenue Southwest",
-  Killarney27: "2740 23rd Avenue Southwest",
-  Inglewood14: "812 14th Street Southeast",
-  Shaganappi31: "1732 31st Street Southwest",
+  Killarney23: "3756 23 AVE SW",
+  Glenbrook30: "3912 30th AVE SW",
+  Killarney26: "3216 26th AVE SW",
+  Killarney25: "3112 25th AVE SW",
+  Killarney27: "2740 23rd AVE SW",
+  Inglewood14: "812 14th ST SE",
+  Shaganappi31: "1732 31st ST SW",
 };
 
 export async function GET() {
