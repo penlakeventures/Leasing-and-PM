@@ -43,7 +43,6 @@ const groups: {
       { href: "/tenants", label: "Tenants" },
       { href: "/tickets", label: "Maintenance", countKey: "maintenance" },
       { href: "/vendors", label: "Vendors" },
-      { href: "/rent", label: "Rent" },
     ],
   },
   {
@@ -174,16 +173,28 @@ export function Nav({ isOwner, counts }: { isOwner: boolean; counts: NavCounts }
         </span>
         <div className="flex flex-nowrap items-start gap-1">
           {isOwner && (
-            <Link
-              href="/financials"
-              className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${
-                pathname.startsWith("/financials")
-                  ? "bg-neutral-900 text-white"
-                  : "text-neutral-600 hover:bg-neutral-100"
-              }`}
-            >
-              Financials
-            </Link>
+            <>
+              <Link
+                href="/rent"
+                className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${
+                  pathname.startsWith("/rent")
+                    ? "bg-neutral-900 text-white"
+                    : "text-neutral-600 hover:bg-neutral-100"
+                }`}
+              >
+                Rent
+              </Link>
+              <Link
+                href="/financials"
+                className={`shrink-0 rounded-md px-3 py-1.5 text-sm font-medium ${
+                  pathname.startsWith("/financials")
+                    ? "bg-neutral-900 text-white"
+                    : "text-neutral-600 hover:bg-neutral-100"
+                }`}
+              >
+                Financials
+              </Link>
+            </>
           )}
           <SettingsMenu missingCpiRate={counts.missingCpiRate} />
         </div>

@@ -4,13 +4,14 @@ import { Card, Input, Button, Table, Th, Td, Badge, PageHeader, EmptyState } fro
 import { ensureCurrentPeriodPayments } from "@/lib/rent-reminders";
 import { recordMonthlyRent } from "@/lib/actions/rent-payments";
 import { monthStart, shiftMonth, formatMonth } from "@/lib/finance";
+import { requireOwnerPage } from "@/lib/require-owner";
 import Link from "next/link";
 
 // The month-end, one-project-at-a-time entry screen — matches the owner's
 // actual routine with the old spreadsheet: once a month, go down every
 // unit in a project and type in what was actually collected, in one
 // sitting, rather than clicking "Mark paid" lease by lease throughout the
-// month on the main Rent page.
+// month on the main Rent page. Owner-only, same as that page.
 export default async function ProjectRentPage({
   params,
   searchParams,
@@ -18,6 +19,8 @@ export default async function ProjectRentPage({
   params: Promise<{ projectId: string }>;
   searchParams: Promise<{ month?: string }>;
 }) {
+  await requireOwnerPage();
+
   const { projectId } = await params;
   const { month: monthParam } = await searchParams;
   const month = monthParam ? monthStart(new Date(monthParam)) : monthStart();

@@ -5,13 +5,19 @@ import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { ensureCurrentPeriodPayments } from "@/lib/rent-reminders";
 import { isRentOverdue } from "@/lib/rules";
 import { monthStart, formatMonth } from "@/lib/finance";
+import { requireOwnerPage } from "@/lib/require-owner";
 import Link from "next/link";
 
+// Owner-only, same reasoning and pattern as Financials — the owner
+// manages rent collection directly rather than staff, so this doesn't
+// belong in front of a staff account any more than loan/tax figures do.
 export default async function RentPage({
   searchParams,
 }: {
   searchParams: Promise<{ all?: string }>;
 }) {
+  await requireOwnerPage();
+
   const { all } = await searchParams;
   const showAll = all === "1";
 
@@ -60,6 +66,11 @@ export default async function RentPage({
 
   return (
     <div className="space-y-8">
+      <div className="flex items-center gap-2">
+        <h1 className="text-xl font-semibold text-neutral-900">Rent</h1>
+        <Badge tone="amber">Owner only</Badge>
+      </div>
+
       <Card>
         <p className="mb-3 text-sm font-medium text-neutral-700">
           Record this month&apos;s rent, by project — {formatMonth(monthStart())}

@@ -3,8 +3,10 @@
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { requireOwnerAction } from "@/lib/require-owner";
 
 export async function markRentPaid(paymentId: string) {
+  await requireOwnerAction();
   const payment = await prisma.rentPayment.findUnique({ where: { id: paymentId } });
   if (!payment) redirect("/rent");
   await prisma.rentPayment.update({
@@ -16,6 +18,7 @@ export async function markRentPaid(paymentId: string) {
 }
 
 export async function markRentUnpaid(paymentId: string) {
+  await requireOwnerAction();
   await prisma.rentPayment.update({
     where: { id: paymentId },
     data: { paidDate: null, amountPaid: null },
@@ -29,6 +32,7 @@ export async function markRentUnpaid(paymentId: string) {
 // so it can never reach back and silently forgive a different month's real
 // arrears.
 export async function markAllRentPaidForPeriod(periodIso: string) {
+  await requireOwnerAction();
   const period = new Date(periodIso);
   const unpaid = await prisma.rentPayment.findMany({ where: { period, paidDate: null } });
   const paidDate = new Date();
@@ -59,6 +63,7 @@ export async function recordMonthlyRent(
   monthIso: string,
   formData: FormData,
 ) {
+  await requireOwnerAction();
   const month = new Date(monthIso);
   const payments = await prisma.rentPayment.findMany({
     where: { period: month, lease: { unit: { projectEntityId } } },
