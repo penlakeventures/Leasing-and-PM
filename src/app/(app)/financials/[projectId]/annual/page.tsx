@@ -1,0 +1,263 @@
+import { Fragment } from "react";
+import { prisma } from "@/lib/prisma";
+import { notFound } from "next/navigation";
+import { Card, Table, Th, Td, Badge, PageHeader, LinkButton } from "@/components/ui";
+import { requireOwnerPage } from "@/lib/require-owner";
+import { EXPENSE_CATEGORIES, EXPENSE_GROUPS, fiscalYearEndFor, fiscalYearMonths } from "@/lib/finance";
+import Link from "next/link";
+
+const money = (n: number) =>
+  n === 0 ? "$ -" : n.toLocaleString("en-CA", { style: "currency", currency: "CAD" });
+
+// A read-only fiscal-year report — one project, Sept-through-Aug columns,
+// laid out the same way as the owner's old "Statement of Cash Flows"
+// spreadsheet, compiled entirely from data already entered a month at a
+// time on the Rent and Financials pages. Nothing is typed in here.
+export default async function AnnualReportPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ projectId: string }>;
+  searchParams: Promise<{ fy?: string }>;
+}) {
+  await requireOwnerPage();
+
+  const { projectId } = await params;
+  const { fy } = await searchParams;
+  const fyEnd = fy ? Number(fy) : fiscalYearEndFor();
+  const months = fiscalYearMonths(fyEnd);
+  const fyStart = months[0];
+  const fyEndExclusive = new Date(Date.UTC(months[11].getUTCFullYear(), months[11].getUTCMonth() + 1, 1));
+
+  const project = await prisma.projectEntity.findUnique({ where: { id: projectId } });
+  if (!project) notFound();
+
+  const [units, payments, expenses, utilityContributions, deposits] = await Promise.all([
+    prisma.unit.findMany({ where: { projectEntityId: projectId }, orderBy: { unitNumber: "asc" } }),
+    prisma.rentPayment.findMany({
+      where: {
+        period: { gte: fyStart, lt: fyEndExclusive },
+        paidDate: { not: null },
+        lease: { unit: { projectEntityId: projectId } },
+      },
+      include: { lease: { include: { unit: true } } },
+    }),
+    prisma.monthlyExpense.findMany({
+      where: { projectEntityId: projectId, month: { gte: fyStart, lt: fyEndExclusive } },
+    }),
+    prisma.utilityContribution.findMany({
+      where: { unit: { projectEntityId: projectId }, month: { gte: fyStart, lt: fyEndExclusive } },
+      include: { unit: true },
+    }),
+    prisma.securityDeposit.findMany({
+      where: {
+        lease: { unit: { projectEntityId: projectId } },
+        OR: [
+          { dateReceived: { gte: fyStart, lt: fyEndExclusive } },
+          { dateReturned: { gte: fyStart, lt: fyEndExclusive } },
+        ],
+      },
+    }),
+  ]);
+
+  const monthKey = (d: Date) => d.toISOString();
+  const monthKeys = months.map(monthKey);
+
+  // income[unitId][monthKey] = amount actually collected
+  const income = new Map<string, Map<string, number>>();
+  for (const p of payments) {
+    const unitId = p.lease.unit.id;
+    const key = monthKey(p.period);
+    const byMonth = income.get(unitId) ?? new Map<string, number>();
+    byMonth.set(key, (byMonth.get(key) ?? 0) + Number(p.amountPaid ?? p.amountDue));
+    income.set(unitId, byMonth);
+  }
+
+  // expense[categoryKey][monthKey] = amount
+  const expense = new Map<string, Map<string, number>>();
+  for (const e of expenses) {
+    const key = monthKey(e.month);
+    for (const c of EXPENSE_CATEGORIES) {
+      const byMonth = expense.get(c.key) ?? new Map<string, number>();
+      byMonth.set(key, Number(e[c.key]));
+      expense.set(c.key, byMonth);
+    }
+  }
+
+  // utility[unitId][monthKey] = amount — only units with at least one
+  // non-zero contribution in this fiscal year get a row at all, same as
+  // the old spreadsheet (most units never have one).
+  const utility = new Map<string, Map<string, number>>();
+  const utilityUnitLabel = new Map<string, string>();
+  for (const u of utilityContributions) {
+    const key = monthKey(u.month);
+    const byMonth = utility.get(u.unitId) ?? new Map<string, number>();
+    byMonth.set(key, Number(u.amount));
+    utility.set(u.unitId, byMonth);
+    utilityUnitLabel.set(u.unitId, u.unit.unitNumber);
+  }
+
+  // deposits["received" | "returned"][monthKey] = amount
+  const deposited = new Map<string, Map<string, number>>([
+    ["received", new Map()],
+    ["returned", new Map()],
+  ]);
+  for (const d of deposits) {
+    if (d.dateReceived >= fyStart && d.dateReceived < fyEndExclusive) {
+      const m = deposited.get("received")!;
+      const key = monthKey(d.dateReceived);
+      m.set(key, (m.get(key) ?? 0) + Number(d.amount));
+    }
+    if (d.dateReturned && d.dateReturned >= fyStart && d.dateReturned < fyEndExclusive) {
+      const m = deposited.get("returned")!;
+      const key = monthKey(d.dateReturned);
+      m.set(key, (m.get(key) ?? 0) + Number(d.amount));
+    }
+  }
+
+  const totalIncomeByMonth = monthKeys.map((key) =>
+    units.reduce((s, u) => s + (income.get(u.id)?.get(key) ?? 0), 0),
+  );
+  const totalExpenseByMonth = monthKeys.map((key) => {
+    const categoryTotal = EXPENSE_CATEGORIES.reduce((s, c) => s + (expense.get(c.key)?.get(key) ?? 0), 0);
+    const utilityTotal = units.reduce((s, u) => s + (utility.get(u.id)?.get(key) ?? 0), 0);
+    return categoryTotal + utilityTotal;
+  });
+  const netByMonth = monthKeys.map((_, i) => totalIncomeByMonth[i] - totalExpenseByMonth[i]);
+
+  const monthHeader = (d: Date) =>
+    d.toLocaleDateString("en-CA", { timeZone: "UTC", month: "long" });
+
+  const utilityUnitIds = [...utility.keys()];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title={`${project.internalName} — Statement of Cash Flows`} />
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-neutral-500">
+          FY ending August 31, {fyEnd} — compiled from Rent and Financials, nothing entered here.
+        </p>
+        <div className="flex items-center gap-4">
+          <Link href={`/financials/${projectId}/annual?fy=${fyEnd - 1}`} className="text-sm underline">
+            &larr; FY{fyEnd - 1}
+          </Link>
+          <Link href={`/financials/${projectId}/annual?fy=${fyEnd + 1}`} className="text-sm underline">
+            FY{fyEnd + 1} &rarr;
+          </Link>
+          <LinkButton href="/financials" variant="secondary">
+            Back to Financials
+          </LinkButton>
+        </div>
+      </div>
+
+      <Card className="overflow-x-auto">
+        <Table>
+          <thead>
+            <tr>
+              <Th>Unit</Th>
+              {months.map((m) => (
+                <Th key={monthKey(m)}>{monthHeader(m)}</Th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-neutral-100">
+            <tr>
+              <Td className="font-medium">Rental income</Td>
+              {months.map((m) => (
+                <Td key={monthKey(m) + "income-header"} />
+              ))}
+            </tr>
+            {units.map((u) => (
+              <tr key={u.id}>
+                <Td className="pl-6">{u.unitNumber}</Td>
+                {monthKeys.map((key) => (
+                  <Td key={key}>{money(income.get(u.id)?.get(key) ?? 0)}</Td>
+                ))}
+              </tr>
+            ))}
+            <tr className="border-t border-neutral-200 font-medium">
+              <Td>Total income</Td>
+              {totalIncomeByMonth.map((v, i) => (
+                <Td key={monthKeys[i]}>{money(v)}</Td>
+              ))}
+            </tr>
+
+            {EXPENSE_GROUPS.map((group) => (
+              <Fragment key={group}>
+                <tr>
+                  <Td className="pt-4 font-medium">{group}</Td>
+                  {months.map((m) => (
+                    <Td key={monthKey(m) + group} />
+                  ))}
+                </tr>
+                {EXPENSE_CATEGORIES.filter((c) => c.group === group).map((c) => (
+                  <tr key={c.key}>
+                    <Td className="pl-6">{c.label}</Td>
+                    {monthKeys.map((key) => (
+                      <Td key={key}>{money(expense.get(c.key)?.get(key) ?? 0)}</Td>
+                    ))}
+                  </tr>
+                ))}
+              </Fragment>
+            ))}
+
+            {utilityUnitIds.length > 0 && (
+              <>
+                <tr>
+                  <Td className="pt-4 font-medium">Utility Contribution to Town</Td>
+                  {months.map((m) => (
+                    <Td key={monthKey(m) + "util"} />
+                  ))}
+                </tr>
+                {utilityUnitIds.map((unitId) => (
+                  <tr key={unitId}>
+                    <Td className="pl-6">{utilityUnitLabel.get(unitId)}</Td>
+                    {monthKeys.map((key) => (
+                      <Td key={key}>{money(utility.get(unitId)?.get(key) ?? 0)}</Td>
+                    ))}
+                  </tr>
+                ))}
+              </>
+            )}
+
+            <tr className="border-t border-neutral-200 font-medium">
+              <Td>Total expenses</Td>
+              {totalExpenseByMonth.map((v, i) => (
+                <Td key={monthKeys[i]}>{money(v)}</Td>
+              ))}
+            </tr>
+            <tr className="border-t-2 border-neutral-300 font-semibold">
+              <Td>Net income (loss)</Td>
+              {netByMonth.map((v, i) => (
+                <Td key={monthKeys[i]}>{money(v)}</Td>
+              ))}
+            </tr>
+
+            <tr>
+              <Td className="pt-4 font-medium">Receipt (Return) of Security Deposits</Td>
+              {months.map((m) => (
+                <Td key={monthKey(m) + "dep"} />
+              ))}
+            </tr>
+            <tr>
+              <Td className="pl-6">Received</Td>
+              {monthKeys.map((key) => (
+                <Td key={key}>{money(deposited.get("received")?.get(key) ?? 0)}</Td>
+              ))}
+            </tr>
+            <tr>
+              <Td className="pl-6">Returned</Td>
+              {monthKeys.map((key) => (
+                <Td key={key}>{money(deposited.get("returned")?.get(key) ?? 0)}</Td>
+              ))}
+            </tr>
+          </tbody>
+        </Table>
+      </Card>
+      <p className="text-xs text-neutral-500">
+        <Badge tone="neutral">Note</Badge> Rental income is shown by unit, not by tenant — a unit
+        that changed tenants mid-year shows one combined row for the whole fiscal year.
+      </p>
+    </div>
+  );
+}

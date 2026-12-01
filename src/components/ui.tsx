@@ -152,8 +152,14 @@ export function Th({ children }: { children?: ReactNode }) {
   );
 }
 
-export function Td({ children }: { children: ReactNode }) {
-  return <td className="px-4 py-2 text-neutral-700">{children}</td>;
+export function Td({
+  children,
+  className = "",
+}: {
+  children?: ReactNode;
+  className?: string;
+}) {
+  return <td className={`px-4 py-2 text-neutral-700 ${className}`}>{children}</td>;
 }
 
 export function EmptyState({ children }: { children: ReactNode }) {

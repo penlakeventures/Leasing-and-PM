@@ -4,6 +4,7 @@ import { markRentPaid, markRentUnpaid, markAllRentPaidForPeriod } from "@/lib/ac
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { ensureCurrentPeriodPayments } from "@/lib/rent-reminders";
 import { isRentOverdue } from "@/lib/rules";
+import { monthStart, formatMonth } from "@/lib/finance";
 import Link from "next/link";
 
 export default async function RentPage({
@@ -17,6 +18,9 @@ export default async function RentPage({
   // Guarantees the current month's charges exist even if the daily cron
   // hasn't run yet today — cheap and idempotent, safe to do on every load.
   await ensureCurrentPeriodPayments();
+
+  const projects = await prisma.projectEntity.findMany({ orderBy: { displayOrder: "asc" } });
+  const currentPeriodIso = monthStart().toISOString();
 
   const allPayments = await prisma.rentPayment.findMany({
     orderBy: [
@@ -56,6 +60,23 @@ export default async function RentPage({
 
   return (
     <div className="space-y-8">
+      <Card>
+        <p className="mb-3 text-sm font-medium text-neutral-700">
+          Record this month&apos;s rent, by project — {formatMonth(monthStart())}
+        </p>
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          {projects.map((p) => (
+            <Link
+              key={p.id}
+              href={`/rent/${p.id}?month=${currentPeriodIso}`}
+              className="text-sm underline"
+            >
+              {p.internalName}
+            </Link>
+          ))}
+        </div>
+      </Card>
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Card>
           <p className="text-2xl font-semibold text-neutral-900">{unpaid.length}</p>
@@ -133,7 +154,12 @@ export default async function RentPage({
                     year: "numeric",
                   })}
                 </Td>
-                <Td>${p.amountDue.toString()}</Td>
+                <Td>
+                  ${p.amountDue.toString()}
+                  {p.amountPaid != null && Number(p.amountPaid) !== Number(p.amountDue) && (
+                    <span className="text-neutral-400"> (collected: ${p.amountPaid.toString()})</span>
+                  )}
+                </Td>
                 <Td>
                   {p.paidDate ? (
                     <Badge tone="green">Paid {p.paidDate.toLocaleDateString()}</Badge>

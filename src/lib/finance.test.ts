@@ -1,5 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { monthStart, shiftMonth, formatMonth, totalExpense, EXPENSE_CATEGORIES } from "./finance";
+import {
+  monthStart,
+  shiftMonth,
+  formatMonth,
+  totalExpense,
+  EXPENSE_CATEGORIES,
+  fiscalYearEndFor,
+  fiscalYearMonths,
+} from "./finance";
 
 describe("monthStart", () => {
   it("normalizes to UTC midnight of the 1st of the given date's month", () => {
@@ -54,5 +62,26 @@ describe("totalExpense", () => {
     // In real use these fields come back as Prisma Decimal objects that
     // stringify to a plain numeric string, not a JS number.
     expect(totalExpense({ mortgage: "500.50", propertyTax: "100.25" } as never)).toBeCloseTo(600.75);
+  });
+});
+
+describe("fiscalYearEndFor", () => {
+  it("a date in or after September belongs to next calendar year's FY", () => {
+    expect(fiscalYearEndFor(new Date(Date.UTC(2026, 8, 1)))).toBe(2027); // September
+    expect(fiscalYearEndFor(new Date(Date.UTC(2026, 11, 15)))).toBe(2027); // December
+  });
+
+  it("a date before September belongs to this calendar year's FY", () => {
+    expect(fiscalYearEndFor(new Date(Date.UTC(2027, 0, 1)))).toBe(2027); // January
+    expect(fiscalYearEndFor(new Date(Date.UTC(2027, 7, 31)))).toBe(2027); // August
+  });
+});
+
+describe("fiscalYearMonths", () => {
+  it("runs September through August, 12 months, for the given FY end year", () => {
+    const months = fiscalYearMonths(2027);
+    expect(months).toHaveLength(12);
+    expect(months[0].toISOString()).toBe("2026-09-01T00:00:00.000Z");
+    expect(months[11].toISOString()).toBe("2027-08-01T00:00:00.000Z");
   });
 });

@@ -5,9 +5,11 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 
 export async function markRentPaid(paymentId: string) {
+  const payment = await prisma.rentPayment.findUnique({ where: { id: paymentId } });
+  if (!payment) redirect("/rent");
   await prisma.rentPayment.update({
     where: { id: paymentId },
-    data: { paidDate: new Date() },
+    data: { paidDate: new Date(), amountPaid: payment!.amountDue },
   });
   revalidatePath("/rent");
   redirect("/rent");
@@ -16,7 +18,7 @@ export async function markRentPaid(paymentId: string) {
 export async function markRentUnpaid(paymentId: string) {
   await prisma.rentPayment.update({
     where: { id: paymentId },
-    data: { paidDate: null },
+    data: { paidDate: null, amountPaid: null },
   });
   revalidatePath("/rent");
   redirect("/rent");
@@ -27,10 +29,60 @@ export async function markRentUnpaid(paymentId: string) {
 // so it can never reach back and silently forgive a different month's real
 // arrears.
 export async function markAllRentPaidForPeriod(periodIso: string) {
-  await prisma.rentPayment.updateMany({
-    where: { period: new Date(periodIso), paidDate: null },
-    data: { paidDate: new Date() },
-  });
+  const period = new Date(periodIso);
+  const unpaid = await prisma.rentPayment.findMany({ where: { period, paidDate: null } });
+  const paidDate = new Date();
+  await Promise.all(
+    unpaid.map((p) =>
+      prisma.rentPayment.update({
+        where: { id: p.id },
+        data: { paidDate, amountPaid: p.amountDue },
+      }),
+    ),
+  );
   revalidatePath("/rent");
   redirect("/rent");
+}
+
+// The month-end, one-project-at-a-time entry screen (src/app/(app)/rent/
+// [projectId]/page.tsx) — matches how the owner actually works through the
+// old spreadsheet: once a month, per project, typing in what came in for
+// every unit in one sitting, rather than clicking "Mark paid" lease by
+// lease as the month goes along. Every row on that screen submits through
+// here at once, keyed by payment id (amount-<paymentId>); a blank or zero
+// box means "nothing collected" and reverts that charge to unpaid, even
+// if it had been marked paid some other way before — this screen is
+// meant to be the record of what was actually collected, so a correction
+// here should stick.
+export async function recordMonthlyRent(
+  projectEntityId: string,
+  monthIso: string,
+  formData: FormData,
+) {
+  const month = new Date(monthIso);
+  const payments = await prisma.rentPayment.findMany({
+    where: { period: month, lease: { unit: { projectEntityId } } },
+  });
+
+  await Promise.all(
+    payments.map(async (p) => {
+      const raw = formData.get(`amount-${p.id}`) as string | null;
+      const amount = raw?.trim() ? Number(raw) : 0;
+      if (amount > 0) {
+        await prisma.rentPayment.update({
+          where: { id: p.id },
+          data: { amountPaid: amount, paidDate: p.paidDate ?? new Date() },
+        });
+      } else {
+        await prisma.rentPayment.update({
+          where: { id: p.id },
+          data: { amountPaid: null, paidDate: null },
+        });
+      }
+    }),
+  );
+
+  revalidatePath("/rent");
+  revalidatePath(`/rent/${projectEntityId}`);
+  redirect(`/rent/${projectEntityId}?month=${monthIso}`);
 }

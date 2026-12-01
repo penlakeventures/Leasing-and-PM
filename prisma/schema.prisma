@@ -106,9 +106,10 @@ model Unit {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
-  leases              Lease[]
-  tickets             MaintenanceTicket[]
-  rentRecommendations RentRecommendation[]
+  leases               Lease[]
+  tickets              MaintenanceTicket[]
+  rentRecommendations  RentRecommendation[]
+  utilityContributions UtilityContribution[]
 
   @@index([projectEntityId])
   @@map("units")
@@ -318,6 +319,10 @@ model RentPayment {
   lease    Lease     @relation(fields: [leaseId], references: [id], onDelete: Restrict)
   period   DateTime // first of the month this charge is for, e.g. 2026-10-01
   amountDue Decimal  @db.Decimal(10, 2) // snapshot of the lease's rent at the time this period was created — a later rent change doesn't rewrite past periods
+  // What was actually collected — not always equal to amountDue (a
+  // partial payment, a late fee waived, etc.). Null until recorded;
+  // defaults to amountDue when marking paid without typing an override.
+  amountPaid Decimal? @db.Decimal(10, 2)
   paidDate DateTime? // null = unpaid
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -405,14 +410,48 @@ model MonthlyExpense {
   leasingFee            Decimal  @db.Decimal(10, 2) @default(0)
   maintenance           Decimal  @db.Decimal(10, 2) @default(0)
   legal                 Decimal  @db.Decimal(10, 2) @default(0)
+  // "General Portfolio Expense" on the old spreadsheet is actually a group
+  // of named sub-items, not one number — generalExpense below is kept as
+  // a catch-all for anything that doesn't fit one of the named ones.
+  advertising              Decimal  @db.Decimal(10, 2) @default(0)
+  creditBackgroundChecks   Decimal  @db.Decimal(10, 2) @default(0)
+  cityFees                 Decimal  @db.Decimal(10, 2) @default(0)
+  taxAppealFees            Decimal  @db.Decimal(10, 2) @default(0)
+  bankFees                 Decimal  @db.Decimal(10, 2) @default(0)
+  reserveDepositToPM       Decimal  @db.Decimal(10, 2) @default(0)
+  annualReturnsIncExpense  Decimal  @db.Decimal(10, 2) @default(0)
   generalExpense        Decimal  @db.Decimal(10, 2) @default(0)
   accounting            Decimal  @db.Decimal(10, 2) @default(0)
+  // Taxes — a separate group on the old spreadsheet from Property tax above.
+  federalTax            Decimal  @db.Decimal(10, 2) @default(0)
+  gst                   Decimal  @db.Decimal(10, 2) @default(0)
+  provincialTax         Decimal  @db.Decimal(10, 2) @default(0)
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 
   @@unique([projectEntityId, month])
   @@index([month])
   @@map("monthly_expenses")
+}
+
+// "Utility Contribution to Town" on the old spreadsheet — a per-unit
+// expense (certain tenants' utility costs, billed back to the landlord by
+// the city/utility and recorded per unit), unlike every other
+// MonthlyExpense category which is a single project-wide number. One row
+// per unit per month; summed into that project's total expenses for the
+// month alongside MonthlyExpense.
+model UtilityContribution {
+  id        String   @id @default(cuid())
+  unitId    String
+  unit      Unit     @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  month     DateTime // first of the month, same convention as MonthlyExpense.month
+  amount    Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([unitId, month])
+  @@index([month])
+  @@map("utility_contributions")
 }
 
 // The rarely-changing, owner-only portfolio figures (property value, loan

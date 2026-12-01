@@ -31,6 +31,43 @@ export async function upsertMonthlyExpense(
   redirect(`/financials?month=${monthIso}`);
 }
 
+// "Utility Contribution to Town" — unlike every other expense category,
+// this one varies per unit (only some tenants' utility costs get billed
+// back), so it's one row per unit per month rather than one number per
+// project. The edit form submits one input per unit in the project
+// (name="unit-<unitId>"); a blank or zero input clears any existing row
+// for that unit/month instead of storing a 0, so a unit that never has a
+// contribution doesn't accumulate empty rows forever.
+export async function upsertUtilityContributions(
+  projectEntityId: string,
+  monthIso: string,
+  formData: FormData,
+) {
+  await requireOwnerAction();
+
+  const month = new Date(monthIso);
+  const units = await prisma.unit.findMany({ where: { projectEntityId }, select: { id: true } });
+
+  await Promise.all(
+    units.map(async ({ id: unitId }) => {
+      const raw = formData.get(`unit-${unitId}`) as string | null;
+      const amount = raw?.trim() ? Number(raw) : 0;
+      if (amount > 0) {
+        await prisma.utilityContribution.upsert({
+          where: { unitId_month: { unitId, month } },
+          create: { unitId, month, amount },
+          update: { amount },
+        });
+      } else {
+        await prisma.utilityContribution.deleteMany({ where: { unitId, month } });
+      }
+    }),
+  );
+
+  revalidatePath("/financials");
+  redirect(`/financials?month=${monthIso}`);
+}
+
 export async function upsertFinancialSettings(projectEntityId: string, formData: FormData) {
   await requireOwnerAction();
 

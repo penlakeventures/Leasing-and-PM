@@ -1,8 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { Card, Field, Input, Button, Table, Th, Td, Badge, LinkButton } from "@/components/ui";
 import { requireOwnerPage } from "@/lib/require-owner";
-import { EXPENSE_CATEGORIES, monthStart, shiftMonth, formatMonth, totalExpense } from "@/lib/finance";
-import { upsertMonthlyExpense, upsertFinancialSettings } from "@/lib/actions/finance";
+import { EXPENSE_CATEGORIES, EXPENSE_GROUPS, monthStart, shiftMonth, formatMonth, totalExpense } from "@/lib/finance";
+import { upsertMonthlyExpense, upsertUtilityContributions, upsertFinancialSettings } from "@/lib/actions/finance";
 import Link from "next/link";
 
 const money = (n: number) =>
@@ -22,46 +22,93 @@ export default async function FinancialsPage({
   const nextMonthIso = shiftMonth(month, 1).toISOString();
 
   const trailingStart = shiftMonth(month, -11);
+  const nextMonthStart = shiftMonth(month, 1);
 
-  const [projects, paymentsThisMonth, expensesThisMonth, trailingPayments, trailingExpenses, allSettings] =
-    await Promise.all([
-      prisma.projectEntity.findMany({ orderBy: { displayOrder: "asc" } }),
-      prisma.rentPayment.findMany({
-        where: { period: month, paidDate: { not: null } },
-        include: { lease: { include: { unit: true } } },
-      }),
-      prisma.monthlyExpense.findMany({ where: { month } }),
-      prisma.rentPayment.findMany({
-        where: { period: { gte: trailingStart, lte: month }, paidDate: { not: null } },
-      }),
-      prisma.monthlyExpense.findMany({ where: { month: { gte: trailingStart, lte: month } } }),
-      prisma.financialSettings.findMany(),
-    ]);
+  const [
+    projects,
+    paymentsThisMonth,
+    expensesThisMonth,
+    utilityThisMonth,
+    depositsThisMonth,
+    trailingPayments,
+    trailingExpenses,
+    trailingUtility,
+    allSettings,
+  ] = await Promise.all([
+    prisma.projectEntity.findMany({ orderBy: { displayOrder: "asc" } }),
+    prisma.rentPayment.findMany({
+      where: { period: month, paidDate: { not: null } },
+      include: { lease: { include: { unit: true } } },
+    }),
+    prisma.monthlyExpense.findMany({ where: { month } }),
+    prisma.utilityContribution.findMany({ where: { month }, include: { unit: true } }),
+    // "Receipt (Return) of Security Deposits" — a cash-flow line the old
+    // spreadsheet tracks separately from Net income, not folded into
+    // Expenses above; auto-filled the same way Income is, straight from
+    // the Trust ledger's own deposit records rather than typed in again.
+    prisma.securityDeposit.findMany({
+      where: {
+        OR: [
+          { dateReceived: { gte: month, lt: nextMonthStart } },
+          { dateReturned: { gte: month, lt: nextMonthStart } },
+        ],
+      },
+      include: { lease: { include: { unit: true } } },
+    }),
+    prisma.rentPayment.findMany({
+      where: { period: { gte: trailingStart, lte: month }, paidDate: { not: null } },
+    }),
+    prisma.monthlyExpense.findMany({ where: { month: { gte: trailingStart, lte: month } } }),
+    prisma.utilityContribution.findMany({ where: { month: { gte: trailingStart, lte: month } } }),
+    prisma.financialSettings.findMany(),
+  ]);
 
   const settingsByProject = new Map(allSettings.map((s) => [s.projectEntityId, s]));
 
   const incomeByProject = new Map<string, number>();
   for (const p of paymentsThisMonth) {
     const key = p.lease.unit.projectEntityId;
-    incomeByProject.set(key, (incomeByProject.get(key) ?? 0) + Number(p.amountDue));
+    incomeByProject.set(key, (incomeByProject.get(key) ?? 0) + Number(p.amountPaid ?? p.amountDue));
   }
 
   const expenseByProject = new Map<string, (typeof expensesThisMonth)[number]>();
   for (const e of expensesThisMonth) expenseByProject.set(e.projectEntityId, e);
 
+  const utilityByProject = new Map<string, number>();
+  for (const u of utilityThisMonth) {
+    const key = u.unit.projectEntityId;
+    utilityByProject.set(key, (utilityByProject.get(key) ?? 0) + Number(u.amount));
+  }
+
+  const depositsByProject = new Map<string, { received: number; returned: number }>();
+  for (const d of depositsThisMonth) {
+    const key = d.lease.unit.projectEntityId;
+    const entry = depositsByProject.get(key) ?? { received: 0, returned: 0 };
+    if (d.dateReceived >= month && d.dateReceived < nextMonthStart) entry.received += Number(d.amount);
+    if (d.dateReturned && d.dateReturned >= month && d.dateReturned < nextMonthStart) {
+      entry.returned += Number(d.amount);
+    }
+    depositsByProject.set(key, entry);
+  }
+
   const rows = projects.map((project) => {
     const income = incomeByProject.get(project.id) ?? 0;
     const expenseRow = expenseByProject.get(project.id);
-    const expenses = totalExpense(expenseRow);
-    return { project, income, expenses, net: income - expenses };
+    const expenses = totalExpense(expenseRow) + (utilityByProject.get(project.id) ?? 0);
+    const deposits = depositsByProject.get(project.id) ?? { received: 0, returned: 0 };
+    return { project, income, expenses, net: income - expenses, deposits };
   });
 
   const totalIncome = rows.reduce((s, r) => s + r.income, 0);
   const totalExpenses = rows.reduce((s, r) => s + r.expenses, 0);
   const totalNet = totalIncome - totalExpenses;
+  const totalDepositsReceived = rows.reduce((s, r) => s + r.deposits.received, 0);
+  const totalDepositsReturned = rows.reduce((s, r) => s + r.deposits.returned, 0);
 
-  const trailingIncome = trailingPayments.reduce((s, p) => s + Number(p.amountDue), 0);
-  const trailingExpensesTotal = trailingExpenses.reduce((s, e) => s + totalExpense(e), 0);
+  const trailingIncome = trailingPayments.reduce((s, p) => s + Number(p.amountPaid ?? p.amountDue), 0);
+  const trailingExpensesTotal =
+    trailingExpenses.reduce((s, e) => s + totalExpense(e), 0) +
+    trailingUtility.reduce((s, u) => s + Number(u.amount), 0);
   const trailingNet = trailingIncome - trailingExpensesTotal;
 
   const editingProject = edit ? projects.find((p) => p.id === edit) : undefined;
@@ -85,6 +132,23 @@ export default async function FinancialsPage({
       },
     });
     suggestedMaintenance = tickets.reduce((s, t) => s + Number(t.cost ?? 0), 0);
+  }
+
+  // Every unit in the project being edited, each with whatever utility
+  // contribution is already on file for this month (if any) — the
+  // per-unit sub-form below this project's expense categories.
+  let editingProjectUnits: { id: string; unitNumber: string }[] = [];
+  let utilityByUnit = new Map<string, number>();
+  if (editingProject) {
+    editingProjectUnits = await prisma.unit.findMany({
+      where: { projectEntityId: editingProject.id },
+      orderBy: { unitNumber: "asc" },
+      select: { id: true, unitNumber: true },
+    });
+    const contributions = await prisma.utilityContribution.findMany({
+      where: { month, unitId: { in: editingProjectUnits.map((u) => u.id) } },
+    });
+    utilityByUnit = new Map(contributions.map((c) => [c.unitId, Number(c.amount)]));
   }
 
   return (
@@ -161,6 +225,12 @@ export default async function FinancialsPage({
                     className="text-sm text-neutral-600 underline"
                   >
                     Edit expenses
+                  </Link>{" "}
+                  <Link
+                    href={`/financials/${r.project.id}/annual`}
+                    className="text-sm text-neutral-600 underline"
+                  >
+                    Annual report
                   </Link>
                 </Td>
               </tr>
@@ -178,6 +248,44 @@ export default async function FinancialsPage({
         </Table>
       </div>
 
+      <div>
+        <div className="mb-1 flex items-baseline justify-between">
+          <h2 className="text-sm font-semibold text-neutral-900">
+            Security deposits — {formatMonth(month)}
+          </h2>
+          <span className="text-xs text-green-700">Auto-filled from the Trust ledger</span>
+        </div>
+        <p className="mb-3 text-sm text-neutral-500">
+          A cash-flow line, same as the old spreadsheet — kept separate from Net income above, not
+          folded into it.
+        </p>
+        <Table>
+          <thead>
+            <tr>
+              <Th>Project</Th>
+              <Th>Deposits received</Th>
+              <Th>Deposits returned</Th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-neutral-100">
+            {rows.map((r) => (
+              <tr key={r.project.id} className="hover:bg-neutral-50">
+                <Td>{r.project.internalName}</Td>
+                <Td>{money(r.deposits.received)}</Td>
+                <Td>{money(r.deposits.returned)}</Td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="border-t border-neutral-200 bg-neutral-50 font-medium">
+              <Td>Total</Td>
+              <Td>{money(totalDepositsReceived)}</Td>
+              <Td>{money(totalDepositsReturned)}</Td>
+            </tr>
+          </tfoot>
+        </Table>
+      </div>
+
       {editingProject && (
         <div>
           <h2 className="mb-1 text-sm font-semibold text-neutral-900">
@@ -187,37 +295,78 @@ export default async function FinancialsPage({
             Same categories as the old spreadsheet, one project and month at a time.
           </p>
           <Card>
-            <form
-              action={upsertMonthlyExpense.bind(null, editingProject.id, monthIso)}
-              className="grid grid-cols-1 gap-4 sm:grid-cols-3"
-            >
-              {EXPENSE_CATEGORIES.map((c) => (
-                <Field
-                  key={c.key}
-                  label={c.label}
-                  htmlFor={c.key}
-                  hint={
-                    c.key === "maintenance" && suggestedMaintenance
-                      ? `Suggested from resolved tickets: ${money(suggestedMaintenance)}`
-                      : undefined
-                  }
-                >
-                  <Input
-                    id={c.key}
-                    name={c.key}
-                    type="number"
-                    step="0.01"
-                    defaultValue={
-                      editingExpense
-                        ? String(editingExpense[c.key])
-                        : c.key === "maintenance" && suggestedMaintenance
-                          ? String(suggestedMaintenance)
-                          : ""
-                    }
-                  />
-                </Field>
+            <form action={upsertMonthlyExpense.bind(null, editingProject.id, monthIso)} className="space-y-6">
+              {EXPENSE_GROUPS.map((group) => (
+                <div key={group}>
+                  <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                    {group}
+                  </h3>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    {EXPENSE_CATEGORIES.filter((c) => c.group === group).map((c) => (
+                      <Field
+                        key={c.key}
+                        label={c.label}
+                        htmlFor={c.key}
+                        hint={
+                          c.key === "maintenance" && suggestedMaintenance
+                            ? `Suggested from resolved tickets: ${money(suggestedMaintenance)}`
+                            : undefined
+                        }
+                      >
+                        <Input
+                          id={c.key}
+                          name={c.key}
+                          type="number"
+                          step="0.01"
+                          defaultValue={
+                            editingExpense
+                              ? String(editingExpense[c.key])
+                              : c.key === "maintenance" && suggestedMaintenance
+                                ? String(suggestedMaintenance)
+                                : ""
+                          }
+                        />
+                      </Field>
+                    ))}
+                  </div>
+                </div>
               ))}
-              <div className="flex gap-2 pt-2 sm:col-span-3">
+              <div className="flex gap-2 pt-2">
+                <Button type="submit">Save</Button>
+                <LinkButton href={`/financials?month=${monthIso}`} variant="secondary">
+                  Cancel
+                </LinkButton>
+              </div>
+            </form>
+          </Card>
+
+          <h3 className="mb-1 mt-6 text-sm font-semibold text-neutral-900">
+            Utility Contribution to Town — {editingProject.internalName}, {formatMonth(month)}
+          </h3>
+          <p className="mb-3 text-sm text-neutral-500">
+            Per unit, unlike every category above — only fill in a unit that actually had a
+            contribution billed back this month; leave the rest blank.
+          </p>
+          <Card>
+            <form
+              action={upsertUtilityContributions.bind(null, editingProject.id, monthIso)}
+              className="space-y-4"
+            >
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                {editingProjectUnits.map((u) => (
+                  <Field key={u.id} label={u.unitNumber} htmlFor={`unit-${u.id}`}>
+                    <Input
+                      id={`unit-${u.id}`}
+                      name={`unit-${u.id}`}
+                      type="number"
+                      step="0.01"
+                      min={0}
+                      defaultValue={utilityByUnit.get(u.id) ? String(utilityByUnit.get(u.id)) : ""}
+                    />
+                  </Field>
+                ))}
+              </div>
+              <div className="flex gap-2 pt-2">
                 <Button type="submit">Save</Button>
                 <LinkButton href={`/financials?month=${monthIso}`} variant="secondary">
                   Cancel
