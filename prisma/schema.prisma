@@ -494,6 +494,11 @@ model Vendor {
   type        String // e.g. handyman, plumber
   contactPhone String?
   contactEmail String?
+  // Free-text operational context that doesn't fit a dedicated column —
+  // escalation order ("if Rebecca unavailable"), building restrictions
+  // ("Killarney 26 only"), approval requirements ("OWNER APPROVAL
+  // REQUIRED"), that kind of thing. Modeled on Alina's own contractor list.
+  notes       String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 

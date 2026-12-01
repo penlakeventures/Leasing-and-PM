@@ -1,4 +1,4 @@
-import { Card, Field, Input, Button, LinkButton } from "@/components/ui";
+import { Card, Field, Input, Textarea, Button, LinkButton } from "@/components/ui";
 
 export function VendorForm({
   action,
@@ -11,6 +11,7 @@ export function VendorForm({
     type: string;
     contactPhone: string | null;
     contactEmail: string | null;
+    notes: string | null;
   };
   error?: string;
 }) {
@@ -39,6 +40,15 @@ export function VendorForm({
           <Field label="Email" htmlFor="contactEmail">
             <Input id="contactEmail" name="contactEmail" type="email" defaultValue={defaultValues?.contactEmail ?? ""} />
           </Field>
+          <div className="sm:col-span-2">
+            <Field
+              label="Notes"
+              htmlFor="notes"
+              hint='Optional — escalation order, building restrictions, approval requirements, etc., e.g. "Killarney 26 only" or "Owner approval required"'
+            >
+              <Textarea id="notes" name="notes" defaultValue={defaultValues?.notes ?? ""} />
+            </Field>
+          </div>
         </div>
         <div className="flex gap-2 pt-2">
           <Button type="submit">Save</Button>

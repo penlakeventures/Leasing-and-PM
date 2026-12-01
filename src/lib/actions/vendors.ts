@@ -10,6 +10,7 @@ function parseVendorForm(formData: FormData) {
     type: (formData.get("type") as string).trim(),
     contactPhone: (formData.get("contactPhone") as string)?.trim() || null,
     contactEmail: (formData.get("contactEmail") as string)?.trim() || null,
+    notes: (formData.get("notes") as string)?.trim() || null,
   };
 }
 

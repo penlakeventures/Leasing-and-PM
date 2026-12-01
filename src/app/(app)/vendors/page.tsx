@@ -23,6 +23,7 @@ export default async function VendorsPage() {
             <Th>Type</Th>
             <Th>Phone</Th>
             <Th>Email</Th>
+            <Th>Notes</Th>
           </tr>
         </thead>
         <tbody className="divide-y divide-neutral-100">
@@ -36,6 +37,15 @@ export default async function VendorsPage() {
               <Td>{v.type}</Td>
               <Td>{v.contactPhone ?? "—"}</Td>
               <Td>{v.contactEmail ?? "—"}</Td>
+              <Td>
+                {v.notes ? (
+                  <span className="block max-w-xs truncate text-neutral-500" title={v.notes}>
+                    {v.notes}
+                  </span>
+                ) : (
+                  "—"
+                )}
+              </Td>
             </tr>
           ))}
         </tbody>
