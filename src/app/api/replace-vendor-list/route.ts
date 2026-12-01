@@ -126,13 +126,12 @@ const VENDORS: {
   {
     name: "Yavuz",
     type: "Flooring — carpet / hardwood",
-    // Alina's list has this as "403-6551-9125", which isn't a valid
-    // 10-digit number (one digit group too many) — left blank rather than
-    // guessing which digit is wrong; the as-given string is kept in notes
-    // for the owner to confirm and correct from the vendor's own page.
-    contactPhone: null,
+    // Alina's list itself has this as "403-6551-9125" (not a valid
+    // 10-digit number) — confirmed by the owner as a typo; the real
+    // number is 403-651-9125.
+    contactPhone: "+14036519125",
     contactEmail: "yavuz@homeflooring.ca",
-    notes: "Email is best. Phone as given on the list (please confirm — looks mistyped): 403-6551-9125.",
+    notes: "Email is best.",
   },
   {
     name: "Serve Pro",
