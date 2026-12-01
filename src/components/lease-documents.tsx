@@ -27,12 +27,53 @@ export function isViewableInBrowser(filename: string): boolean {
   return ext === "pdf" || ext === "png" || ext === "jpg" || ext === "jpeg";
 }
 
+// A small page-outline glyph with a colored extension badge (same idea as
+// Finder/Explorer file icons) — purely cosmetic, so an auto-generated name
+// like a SingleKey report's UUID-based filename at least *looks* like a
+// recognizable document instead of a bare line of text.
+function FileTypeIcon({ filename }: { filename: string }) {
+  const ext = filename.toLowerCase().split(".").pop() ?? "";
+  const label = ext.length > 0 && ext.length <= 4 ? ext.toUpperCase() : "FILE";
+  const color =
+    ext === "pdf"
+      ? "bg-red-600"
+      : ext === "png" || ext === "jpg" || ext === "jpeg"
+        ? "bg-blue-600"
+        : ext === "doc" || ext === "docx"
+          ? "bg-sky-700"
+          : "bg-neutral-500";
+  return (
+    <span className="relative inline-flex h-5 w-5 shrink-0 items-center justify-center" aria-hidden="true">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="h-5 w-5 text-neutral-300"
+      >
+        <path d="M6 2h9l5 5v15a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z" />
+        <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+      </svg>
+      <span
+        className={`absolute bottom-0 rounded-sm px-0.5 text-[6px] font-bold leading-[9px] text-white ${color}`}
+      >
+        {label}
+      </span>
+    </span>
+  );
+}
+
 function FileRow({ leaseId, file }: { leaseId: string; file: DropboxFileEntry }) {
   const base = `/api/dropbox/file?leaseId=${leaseId}&path=${encodeURIComponent(file.path)}`;
   return (
     <div className="flex items-center justify-between gap-2 py-1 text-sm">
-      <span className="truncate" title={file.name}>
-        {file.name}
+      <span className="flex min-w-0 items-center gap-2">
+        <FileTypeIcon filename={file.name} />
+        <span className="truncate" title={file.name}>
+          {file.name}
+        </span>
       </span>
       <span className="flex shrink-0 items-center gap-3 text-xs">
         <span className="text-neutral-400">{formatSize(file.size)}</span>

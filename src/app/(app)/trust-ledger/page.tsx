@@ -53,21 +53,6 @@ export default async function TrustLedgerPage({
     isDepositInterestStale({ interestRateYear: d.interestRateYear }),
   );
 
-  // Reconciliation aid: what the app says should be sitting in each trust
-  // sub-account right now, so it can be checked against the actual bank
-  // balance for that account.
-  const byAccount = new Map<string, { total: number; count: number }>();
-  for (const d of held) {
-    const ref = d.trustAccountRef?.trim() || "(no trust account on file)";
-    const entry = byAccount.get(ref) ?? { total: 0, count: 0 };
-    entry.total += Number(d.amount);
-    entry.count += 1;
-    byAccount.set(ref, entry);
-  }
-  const accountRows = [...byAccount.entries()].sort((a, b) =>
-    a[0].localeCompare(b[0]),
-  );
-
   return (
     <div className="space-y-8">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -103,33 +88,6 @@ export default async function TrustLedgerPage({
             Interest needs updating (prior year or never recorded)
           </p>
         </Card>
-      </div>
-
-      <div>
-        <h2 className="mb-3 text-sm font-semibold text-neutral-900">
-          By trust account
-        </h2>
-        <Table>
-          <thead>
-            <tr>
-              <Th>Trust account reference</Th>
-              <Th>Deposits held</Th>
-              <Th>Should be on deposit</Th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-neutral-100">
-            {accountRows.map(([ref, entry]) => (
-              <tr key={ref} className="hover:bg-neutral-50">
-                <Td>{ref}</Td>
-                <Td>{entry.count}</Td>
-                <Td>{money(entry.total)}</Td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-        {accountRows.length === 0 && (
-          <EmptyState>No deposits currently held.</EmptyState>
-        )}
       </div>
 
       <div>

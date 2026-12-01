@@ -281,7 +281,6 @@ model SecurityDeposit {
   lease             Lease     @relation(fields: [leaseId], references: [id], onDelete: Restrict)
   amount            Decimal   @db.Decimal(10, 2) // capped at one month's rent per Alberta RTA; cannot increase later
   dateReceived      DateTime
-  trustAccountRef   String? // points at the dedicated trust sub-account
   interestRateYear  Int? // the calendar year whose AB-regulation interest rate applies
   interestAccrued   Decimal?  @db.Decimal(10, 2)
   dateReturned      DateTime?

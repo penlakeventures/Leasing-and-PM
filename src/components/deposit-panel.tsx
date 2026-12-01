@@ -10,7 +10,6 @@ type Deposit = {
   id: string;
   amount: unknown;
   dateReceived: Date;
-  trustAccountRef: string | null;
   interestRateYear: number | null;
   interestAccrued: unknown;
   dateReturned: Date | null;
@@ -73,13 +72,6 @@ export function DepositPanel({
             defaultValue={
               deposit ? deposit.dateReceived.toISOString().slice(0, 10) : ""
             }
-          />
-        </Field>
-        <Field label="Trust account reference" htmlFor="trustAccountRef">
-          <Input
-            id="trustAccountRef"
-            name="trustAccountRef"
-            defaultValue={deposit?.trustAccountRef ?? ""}
           />
         </Field>
         <Field

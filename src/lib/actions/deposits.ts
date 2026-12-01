@@ -17,8 +17,6 @@ export async function upsertSecurityDeposit(
 
   const amount = Number(formData.get("amount"));
   const dateReceived = new Date(formData.get("dateReceived") as string);
-  const trustAccountRef =
-    (formData.get("trustAccountRef") as string)?.trim() || null;
   const interestRateYearRaw = formData.get("interestRateYear") as string;
   const interestRateYear = interestRateYearRaw
     ? Number(interestRateYearRaw)
@@ -45,14 +43,12 @@ export async function upsertSecurityDeposit(
       leaseId,
       amount,
       dateReceived,
-      trustAccountRef,
       interestRateYear,
       interestAccrued,
     },
     update: {
       amount,
       dateReceived,
-      trustAccountRef,
       interestRateYear,
       interestAccrued,
     },
