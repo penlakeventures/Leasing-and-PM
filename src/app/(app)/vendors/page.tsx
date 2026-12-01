@@ -4,7 +4,12 @@ import { EntitySearch } from "@/components/entity-search";
 import Link from "next/link";
 
 export default async function VendorsPage() {
-  const vendors = await prisma.vendor.findMany({ orderBy: { name: "asc" } });
+  // Trade/purpose leads the table (matches Alina's own contractor list),
+  // so sorting by that first groups every contact for the same trade
+  // together, same as her document does.
+  const vendors = await prisma.vendor.findMany({
+    orderBy: [{ type: "asc" }, { name: "asc" }],
+  });
 
   return (
     <div>
@@ -19,8 +24,8 @@ export default async function VendorsPage() {
       <Table>
         <thead>
           <tr>
-            <Th>Name</Th>
-            <Th>Type</Th>
+            <Th>Trade / purpose</Th>
+            <Th>Preferred contact</Th>
             <Th>Phone</Th>
             <Th>Email</Th>
             <Th>Notes</Th>
@@ -29,12 +34,12 @@ export default async function VendorsPage() {
         <tbody className="divide-y divide-neutral-100">
           {vendors.map((v) => (
             <tr key={v.id} className="hover:bg-neutral-50">
+              <Td>{v.type}</Td>
               <Td>
                 <Link href={`/vendors/${v.id}`} className="font-medium text-neutral-900 underline">
                   {v.name}
                 </Link>
               </Td>
-              <Td>{v.type}</Td>
               <Td>{v.contactPhone ?? "—"}</Td>
               <Td>{v.contactEmail ?? "—"}</Td>
               <Td>

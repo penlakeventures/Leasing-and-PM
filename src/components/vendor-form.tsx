@@ -24,15 +24,15 @@ export function VendorForm({
       )}
       <form action={action} className="space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Name" htmlFor="name">
-            <Input id="name" name="name" required defaultValue={defaultValues?.name} />
-          </Field>
           <Field
-            label="Type"
+            label="Trade / purpose"
             htmlFor="type"
             hint={'Be specific about what they handle, e.g. "Plumbing — general" vs. "Plumbing — drain/sewer", not just "plumber"'}
           >
             <Input id="type" name="type" required defaultValue={defaultValues?.type} />
+          </Field>
+          <Field label="Preferred contact" htmlFor="name">
+            <Input id="name" name="name" required defaultValue={defaultValues?.name} />
           </Field>
           <Field label="Phone" htmlFor="contactPhone">
             <Input id="contactPhone" name="contactPhone" defaultValue={defaultValues?.contactPhone ?? ""} />
