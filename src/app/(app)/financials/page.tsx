@@ -1,8 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { Card, Field, Input, Button, Table, Th, Td, Badge, LinkButton } from "@/components/ui";
 import { requireOwnerPage } from "@/lib/require-owner";
-import { EXPENSE_CATEGORIES, EXPENSE_GROUPS, monthStart, shiftMonth, formatMonth, totalExpense } from "@/lib/finance";
-import { upsertMonthlyExpense, upsertUtilityContributions, upsertFinancialSettings } from "@/lib/actions/finance";
+import { monthStart, shiftMonth, formatMonth, totalExpense } from "@/lib/finance";
+import { upsertFinancialSettings } from "@/lib/actions/finance";
 import Link from "next/link";
 
 const money = (n: number) =>
@@ -11,11 +11,11 @@ const money = (n: number) =>
 export default async function FinancialsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string; edit?: string; snapshotEdit?: string; depositsView?: string }>;
+  searchParams: Promise<{ month?: string; snapshotEdit?: string }>;
 }) {
   await requireOwnerPage();
 
-  const { month: monthParam, edit, snapshotEdit, depositsView } = await searchParams;
+  const { month: monthParam, snapshotEdit } = await searchParams;
   const month = monthParam ? monthStart(new Date(monthParam)) : monthStart();
   const monthIso = month.toISOString();
   const prevMonthIso = shiftMonth(month, -1).toISOString();
@@ -129,50 +129,10 @@ export default async function FinancialsPage({
     trailingUtility.reduce((s, u) => s + Number(u.amount), 0);
   const trailingNet = trailingIncome - trailingExpensesTotal;
 
-  const depositsViewProject = depositsView ? projects.find((p) => p.id === depositsView) : undefined;
-  const depositsViewRow = depositsViewProject
-    ? (depositsByProject.get(depositsViewProject.id) ?? { received: 0, returned: 0, entries: [] })
-    : undefined;
-
-  const editingProject = edit ? projects.find((p) => p.id === edit) : undefined;
-  const editingExpense = editingProject ? expenseByProject.get(editingProject.id) : undefined;
-
   const editingSnapshotProject = snapshotEdit ? projects.find((p) => p.id === snapshotEdit) : undefined;
   const editingSettings = editingSnapshotProject
     ? settingsByProject.get(editingSnapshotProject.id)
     : undefined;
-
-  // A starting number for Maintenance, pulled from this project's own
-  // resolved ticket costs for the month — still just a suggestion the
-  // default value, not a locked field; the real total might include work
-  // that never became a ticket.
-  let suggestedMaintenance: number | null = null;
-  if (editingProject && !editingExpense) {
-    const tickets = await prisma.maintenanceTicket.findMany({
-      where: {
-        unit: { projectEntityId: editingProject.id },
-        resolvedAt: { gte: month, lt: shiftMonth(month, 1) },
-      },
-    });
-    suggestedMaintenance = tickets.reduce((s, t) => s + Number(t.cost ?? 0), 0);
-  }
-
-  // Every unit in the project being edited, each with whatever utility
-  // contribution is already on file for this month (if any) — the
-  // per-unit sub-form below this project's expense categories.
-  let editingProjectUnits: { id: string; unitNumber: string }[] = [];
-  let utilityByUnit = new Map<string, number>();
-  if (editingProject) {
-    editingProjectUnits = await prisma.unit.findMany({
-      where: { projectEntityId: editingProject.id },
-      orderBy: { unitNumber: "asc" },
-      select: { id: true, unitNumber: true },
-    });
-    const contributions = await prisma.utilityContribution.findMany({
-      where: { month, unitId: { in: editingProjectUnits.map((u) => u.id) } },
-    });
-    utilityByUnit = new Map(contributions.map((c) => [c.unitId, Number(c.amount)]));
-  }
 
   return (
     <div className="space-y-8">
@@ -255,7 +215,7 @@ export default async function FinancialsPage({
                   </Link>
                 </Td>
                 <Td>
-                  <Link href={`/financials?month=${monthIso}&edit=${r.project.id}`} className="underline">
+                  <Link href={`/financials/${r.project.id}/edit?month=${monthIso}`} className="underline">
                     {money(r.expenses)}
                   </Link>
                 </Td>
@@ -264,7 +224,7 @@ export default async function FinancialsPage({
                 </Td>
                 <Td>
                   <Link
-                    href={`/financials?month=${monthIso}&depositsView=${r.project.id}`}
+                    href={`/financials/${r.project.id}/deposits?month=${monthIso}`}
                     className="underline"
                   >
                     {money(r.deposits.received - r.deposits.returned)}
@@ -288,182 +248,6 @@ export default async function FinancialsPage({
           </tfoot>
         </Table>
       </div>
-
-      {depositsViewProject && depositsViewRow && (
-        <div>
-          <div className="mb-1 flex items-baseline justify-between">
-            <h2 className="text-sm font-semibold text-neutral-900">
-              Security deposits — {depositsViewProject.internalName}, {formatMonth(month)}
-            </h2>
-            <span className="text-xs text-green-700">Auto-filled from the Trust ledger</span>
-          </div>
-          <p className="mb-3 text-sm text-neutral-500">
-            Read-only — a cash-flow line, same as the old spreadsheet, kept separate from Net
-            income above. Deposits themselves are only ever edited from each lease&apos;s own page.
-          </p>
-          <Card>
-            <p className="mb-3 text-sm">
-              Received this month: <span className="font-medium">{money(depositsViewRow.received)}</span>
-              {" · "}
-              Returned this month: <span className="font-medium">{money(depositsViewRow.returned)}</span>
-            </p>
-            {depositsViewRow.entries.length > 0 ? (
-              <Table>
-                <thead>
-                  <tr>
-                    <Th>Tenant(s)</Th>
-                    <Th>Unit</Th>
-                    <Th>Amount</Th>
-                    <Th>Received</Th>
-                    <Th>Returned</Th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-100">
-                  {depositsViewRow.entries.map((d) => (
-                    <tr key={d.id}>
-                      <Td>
-                        <Link href={`/leases/${d.leaseId}`} className="underline">
-                          {d.lease.tenants.map((t) => t.tenant.name).join(", ") || "—"}
-                        </Link>
-                      </Td>
-                      <Td>{d.lease.unit.unitNumber}</Td>
-                      <Td>{money(Number(d.amount))}</Td>
-                      <Td>
-                        {d.dateReceived >= month && d.dateReceived < nextMonthStart
-                          ? d.dateReceived.toLocaleDateString()
-                          : "—"}
-                      </Td>
-                      <Td>
-                        {d.dateReturned && d.dateReturned >= month && d.dateReturned < nextMonthStart
-                          ? d.dateReturned.toLocaleDateString()
-                          : "—"}
-                      </Td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
-            ) : (
-              <p className="text-sm text-neutral-500">No deposit activity this month.</p>
-            )}
-            <div className="mt-4">
-              <LinkButton href={`/financials?month=${monthIso}`} variant="secondary">
-                Close
-              </LinkButton>
-            </div>
-          </Card>
-        </div>
-      )}
-
-      {editingProject && (
-        <div>
-          <h2 className="mb-1 text-sm font-semibold text-neutral-900">
-            Edit income &amp; expenses — {editingProject.internalName}, {formatMonth(month)}
-          </h2>
-          <p className="mb-3 text-sm text-neutral-500">
-            Same categories as the old spreadsheet, one project and month at a time.
-          </p>
-          <Card>
-            <form action={upsertMonthlyExpense.bind(null, editingProject.id, monthIso)} className="space-y-6">
-              <div>
-                <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-neutral-500">
-                  Other income
-                </h3>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <Field
-                    label="Other income"
-                    htmlFor="otherIncome"
-                    hint="Anything that isn't rent or a filter fee — those are entered on the Rent tab, not here."
-                  >
-                    <Input
-                      id="otherIncome"
-                      name="otherIncome"
-                      type="number"
-                      step="0.01"
-                      defaultValue={editingExpense ? String(editingExpense.otherIncome) : ""}
-                    />
-                  </Field>
-                </div>
-              </div>
-              {EXPENSE_GROUPS.map((group) => (
-                <div key={group}>
-                  <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-neutral-500">
-                    {group}
-                  </h3>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    {EXPENSE_CATEGORIES.filter((c) => c.group === group).map((c) => (
-                      <Field
-                        key={c.key}
-                        label={c.label}
-                        htmlFor={c.key}
-                        hint={
-                          c.key === "maintenance" && suggestedMaintenance
-                            ? `Suggested from resolved tickets: ${money(suggestedMaintenance)}`
-                            : undefined
-                        }
-                      >
-                        <Input
-                          id={c.key}
-                          name={c.key}
-                          type="number"
-                          step="0.01"
-                          defaultValue={
-                            editingExpense
-                              ? String(editingExpense[c.key])
-                              : c.key === "maintenance" && suggestedMaintenance
-                                ? String(suggestedMaintenance)
-                                : ""
-                          }
-                        />
-                      </Field>
-                    ))}
-                  </div>
-                </div>
-              ))}
-              <div className="flex gap-2 pt-2">
-                <Button type="submit">Save</Button>
-                <LinkButton href={`/financials?month=${monthIso}`} variant="secondary">
-                  Cancel
-                </LinkButton>
-              </div>
-            </form>
-          </Card>
-
-          <h3 className="mb-1 mt-6 text-sm font-semibold text-neutral-900">
-            Utility Contribution to Town — {editingProject.internalName}, {formatMonth(month)}
-          </h3>
-          <p className="mb-3 text-sm text-neutral-500">
-            Per unit, unlike every category above — only fill in a unit that actually had a
-            contribution billed back this month; leave the rest blank.
-          </p>
-          <Card>
-            <form
-              action={upsertUtilityContributions.bind(null, editingProject.id, monthIso)}
-              className="space-y-4"
-            >
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                {editingProjectUnits.map((u) => (
-                  <Field key={u.id} label={u.unitNumber} htmlFor={`unit-${u.id}`}>
-                    <Input
-                      id={`unit-${u.id}`}
-                      name={`unit-${u.id}`}
-                      type="number"
-                      step="0.01"
-                      min={0}
-                      defaultValue={utilityByUnit.get(u.id) ? String(utilityByUnit.get(u.id)) : ""}
-                    />
-                  </Field>
-                ))}
-              </div>
-              <div className="flex gap-2 pt-2">
-                <Button type="submit">Save</Button>
-                <LinkButton href={`/financials?month=${monthIso}`} variant="secondary">
-                  Cancel
-                </LinkButton>
-              </div>
-            </form>
-          </Card>
-        </div>
-      )}
 
       <div>
         <h2 className="mb-1 text-sm font-semibold text-neutral-900">Portfolio snapshot</h2>

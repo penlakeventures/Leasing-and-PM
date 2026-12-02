@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
-import { Card, Input, Button, Table, Th, Td, Badge, PageHeader, EmptyState } from "@/components/ui";
+import { Card, Input, Button, Table, Th, Td, Badge, PageHeader, EmptyState, LinkButton } from "@/components/ui";
 import { ensureCurrentPeriodPayments } from "@/lib/rent-reminders";
 import { recordMonthlyRent } from "@/lib/actions/rent-payments";
 import { monthStart, shiftMonth, formatMonth } from "@/lib/finance";
@@ -62,20 +62,25 @@ export default async function ProjectRentPage({
         filter fee), even if it was recorded some other way before.
       </p>
 
-      <div className="flex items-center justify-center gap-4">
-        <Link
-          href={`/rent/${projectId}?month=${shiftMonth(month, -1).toISOString()}`}
-          className="text-sm text-neutral-600 underline"
-        >
-          &larr; Previous
-        </Link>
-        <p className="text-sm font-medium text-neutral-900">{formatMonth(month)}</p>
-        <Link
-          href={`/rent/${projectId}?month=${shiftMonth(month, 1).toISOString()}`}
-          className="text-sm text-neutral-600 underline"
-        >
-          Next &rarr;
-        </Link>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Link
+            href={`/rent/${projectId}?month=${shiftMonth(month, -1).toISOString()}`}
+            className="text-sm text-neutral-600 underline"
+          >
+            &larr; Previous
+          </Link>
+          <p className="text-sm font-medium text-neutral-900">{formatMonth(month)}</p>
+          <Link
+            href={`/rent/${projectId}?month=${shiftMonth(month, 1).toISOString()}`}
+            className="text-sm text-neutral-600 underline"
+          >
+            Next &rarr;
+          </Link>
+        </div>
+        <LinkButton href={`/financials?month=${monthIso}`} variant="secondary">
+          Back to Financials
+        </LinkButton>
       </div>
 
       {payments.length === 0 ? (
