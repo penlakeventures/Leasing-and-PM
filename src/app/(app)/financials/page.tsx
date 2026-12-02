@@ -92,8 +92,8 @@ export default async function FinancialsPage({
   }
 
   const rows = projects.map((project) => {
-    const income = incomeByProject.get(project.id) ?? 0;
     const expenseRow = expenseByProject.get(project.id);
+    const income = (incomeByProject.get(project.id) ?? 0) + Number(expenseRow?.otherIncome ?? 0);
     const expenses = totalExpense(expenseRow) + (utilityByProject.get(project.id) ?? 0);
     const deposits = depositsByProject.get(project.id) ?? { received: 0, returned: 0 };
     return { project, income, expenses, net: income - expenses, deposits };
@@ -105,7 +105,9 @@ export default async function FinancialsPage({
   const totalDepositsReceived = rows.reduce((s, r) => s + r.deposits.received, 0);
   const totalDepositsReturned = rows.reduce((s, r) => s + r.deposits.returned, 0);
 
-  const trailingIncome = trailingPayments.reduce((s, p) => s + Number(p.amountPaid ?? p.amountDue), 0);
+  const trailingIncome =
+    trailingPayments.reduce((s, p) => s + Number(p.amountPaid ?? p.amountDue), 0) +
+    trailingExpenses.reduce((s, e) => s + Number(e.otherIncome), 0);
   const trailingExpensesTotal =
     trailingExpenses.reduce((s, e) => s + totalExpense(e), 0) +
     trailingUtility.reduce((s, u) => s + Number(u.amount), 0);
@@ -159,8 +161,10 @@ export default async function FinancialsPage({
           <Badge tone="amber">Owner only</Badge>
         </div>
         <p className="mt-1 max-w-2xl text-sm text-neutral-500">
-          Rental income below is pulled straight from Rent — nothing to type in. Expenses are
-          entered once a month, per project, and Net income is computed for you.
+          Rental income below is pulled straight from Rent — nothing to type in there. Other
+          income (anything that isn&apos;t rent, e.g. furnace-filter fees), expenses, and Utility
+          Contribution to Town are entered once a month, per project, and Net income is computed
+          for you.
         </p>
       </div>
 
@@ -198,7 +202,7 @@ export default async function FinancialsPage({
       <div>
         <div className="mb-1 flex items-baseline justify-between">
           <h2 className="text-sm font-semibold text-neutral-900">By project — {formatMonth(month)}</h2>
-          <span className="text-xs text-green-700">Income auto-filled from Rent</span>
+          <span className="text-xs text-green-700">Income = Rent (auto-filled) + Other income</span>
         </div>
         <Table>
           <thead>
@@ -289,13 +293,33 @@ export default async function FinancialsPage({
       {editingProject && (
         <div>
           <h2 className="mb-1 text-sm font-semibold text-neutral-900">
-            Edit expenses — {editingProject.internalName}, {formatMonth(month)}
+            Edit income &amp; expenses — {editingProject.internalName}, {formatMonth(month)}
           </h2>
           <p className="mb-3 text-sm text-neutral-500">
             Same categories as the old spreadsheet, one project and month at a time.
           </p>
           <Card>
             <form action={upsertMonthlyExpense.bind(null, editingProject.id, monthIso)} className="space-y-6">
+              <div>
+                <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                  Other income
+                </h3>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <Field
+                    label="Other income"
+                    htmlFor="otherIncome"
+                    hint="Not rent — e.g. furnace-filter fees. Rental income itself comes from Rent, not here."
+                  >
+                    <Input
+                      id="otherIncome"
+                      name="otherIncome"
+                      type="number"
+                      step="0.01"
+                      defaultValue={editingExpense ? String(editingExpense.otherIncome) : ""}
+                    />
+                  </Field>
+                </div>
+              </div>
               {EXPENSE_GROUPS.map((group) => (
                 <div key={group}>
                   <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-neutral-500">

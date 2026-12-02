@@ -17,9 +17,10 @@ export async function upsertMonthlyExpense(
   await requireOwnerAction();
 
   const month = new Date(monthIso);
-  const data = Object.fromEntries(
-    EXPENSE_CATEGORIES.map((c) => [c.key, Number(formData.get(c.key)) || 0]),
-  );
+  const data = {
+    otherIncome: Number(formData.get("otherIncome")) || 0,
+    ...Object.fromEntries(EXPENSE_CATEGORIES.map((c) => [c.key, Number(formData.get(c.key)) || 0])),
+  };
 
   await prisma.monthlyExpense.upsert({
     where: { projectEntityId_month: { projectEntityId, month } },

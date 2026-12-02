@@ -403,6 +403,13 @@ model MonthlyExpense {
   projectEntityId       String
   projectEntity         ProjectEntity @relation(fields: [projectEntityId], references: [id], onDelete: Restrict)
   month                 DateTime
+  // "Other Income" on the old spreadsheet — a single project-wide number,
+  // same as every expense category below, not broken out per unit like
+  // Rental Income or Utility Contribution to Town. For recurring
+  // non-rent charges that shouldn't inflate a unit's own rent figure on
+  // the Rent tab (e.g. the $50 furnace-filter-replacement fee tenants
+  // add to a payment roughly twice a year).
+  otherIncome           Decimal  @db.Decimal(10, 2) @default(0)
   mortgage              Decimal  @db.Decimal(10, 2) @default(0)
   propertyTax           Decimal  @db.Decimal(10, 2) @default(0)
   insurance             Decimal  @db.Decimal(10, 2) @default(0)

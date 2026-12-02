@@ -75,6 +75,9 @@ export default async function AnnualReportPage({
 
   // expense[categoryKey][monthKey] = amount
   const expense = new Map<string, Map<string, number>>();
+  // otherIncome[monthKey] = amount — a single project-wide number, same
+  // as an expense category, not broken out per unit.
+  const otherIncome = new Map<string, number>();
   for (const e of expenses) {
     const key = monthKey(e.month);
     for (const c of EXPENSE_CATEGORIES) {
@@ -82,6 +85,7 @@ export default async function AnnualReportPage({
       byMonth.set(key, Number(e[c.key]));
       expense.set(c.key, byMonth);
     }
+    otherIncome.set(key, Number(e.otherIncome));
   }
 
   // utility[unitId][monthKey] = amount — only units with at least one
@@ -115,8 +119,8 @@ export default async function AnnualReportPage({
     }
   }
 
-  const totalIncomeByMonth = monthKeys.map((key) =>
-    units.reduce((s, u) => s + (income.get(u.id)?.get(key) ?? 0), 0),
+  const totalIncomeByMonth = monthKeys.map(
+    (key) => units.reduce((s, u) => s + (income.get(u.id)?.get(key) ?? 0), 0) + (otherIncome.get(key) ?? 0),
   );
   const totalExpenseByMonth = monthKeys.map((key) => {
     const categoryTotal = EXPENSE_CATEGORIES.reduce((s, c) => s + (expense.get(c.key)?.get(key) ?? 0), 0);
@@ -175,6 +179,12 @@ export default async function AnnualReportPage({
                 ))}
               </tr>
             ))}
+            <tr>
+              <Td className="pl-6">Other income</Td>
+              {monthKeys.map((key) => (
+                <Td key={key}>{money(otherIncome.get(key) ?? 0)}</Td>
+              ))}
+            </tr>
             <tr className="border-t border-neutral-200 font-medium">
               <Td>Total income</Td>
               {totalIncomeByMonth.map((v, i) => (
