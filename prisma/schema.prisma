@@ -110,6 +110,7 @@ model Unit {
   tickets              MaintenanceTicket[]
   rentRecommendations  RentRecommendation[]
   utilityContributions UtilityContribution[]
+  filterFees           FilterFee[]
 
   @@index([projectEntityId])
   @@map("units")
@@ -459,6 +460,26 @@ model UtilityContribution {
   @@unique([unitId, month])
   @@index([month])
   @@map("utility_contributions")
+}
+
+// The recurring $50-ish furnace-filter-replacement fee some tenants add
+// to a rent payment roughly twice a year — tracked per unit per month,
+// same shape as UtilityContribution, so it's never ambiguous which
+// tenant it came from and it never has to inflate that unit's own rent
+// figure on the Rent tab to be recorded somewhere. Entered right on the
+// Rent tab's month-end entry screen, alongside the rent itself.
+model FilterFee {
+  id        String   @id @default(cuid())
+  unitId    String
+  unit      Unit     @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  month     DateTime
+  amount    Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([unitId, month])
+  @@index([month])
+  @@map("filter_fees")
 }
 
 // The rarely-changing, owner-only portfolio figures (property value, loan

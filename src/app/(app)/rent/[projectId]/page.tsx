@@ -45,16 +45,21 @@ export default async function ProjectRentPage({
     },
   });
 
+  const filterFees = await prisma.filterFee.findMany({
+    where: { month, unitId: { in: payments.map((p) => p.lease.unitId) } },
+  });
+  const filterFeeByUnit = new Map(filterFees.map((f) => [f.unitId, Number(f.amount)]));
+
   const recordWithId = recordMonthlyRent.bind(null, projectId, monthIso);
 
   return (
     <div className="space-y-6">
       <PageHeader title={`Record rent — ${project.internalName}`} />
       <p className="text-sm text-neutral-500">
-        Type in what was actually collected for each unit this period — not necessarily the
-        amount due shown for reference, since that can differ (a tenant paying for a furnace
-        filter change, for example) — then save once. Leaving a box blank or at $0 marks that
-        charge unpaid, even if it was marked paid some other way before.
+        Type in what was actually collected for each unit this period, then save once. A
+        recurring furnace-filter fee goes in its own Filter fee box, not folded into Amount
+        collected. Leaving a box blank or at $0 marks that charge unpaid (or clears that unit&apos;s
+        filter fee), even if it was recorded some other way before.
       </p>
 
       <div className="flex items-center justify-center gap-4">
@@ -86,6 +91,7 @@ export default async function ProjectRentPage({
                     <Th>Tenant(s)</Th>
                     <Th>Amount due</Th>
                     <Th>Amount collected</Th>
+                    <Th>Filter fee</Th>
                     <Th>Status</Th>
                   </tr>
                 </thead>
@@ -107,6 +113,20 @@ export default async function ProjectRentPage({
                           min={0}
                           placeholder={`$${p.amountDue}`}
                           defaultValue={p.amountPaid ? String(p.amountPaid) : ""}
+                        />
+                      </Td>
+                      <Td>
+                        <Input
+                          name={`filterFee-${p.id}`}
+                          type="number"
+                          step="0.01"
+                          min={0}
+                          placeholder="$50"
+                          defaultValue={
+                            filterFeeByUnit.get(p.lease.unitId)
+                              ? String(filterFeeByUnit.get(p.lease.unitId))
+                              : ""
+                          }
                         />
                       </Td>
                       <Td>

@@ -57,7 +57,9 @@ export async function markAllRentPaidForPeriod(periodIso: string) {
 // box means "nothing collected" and reverts that charge to unpaid, even
 // if it had been marked paid some other way before — this screen is
 // meant to be the record of what was actually collected, so a correction
-// here should stick.
+// here should stick. Each row's recurring Filter fee (filterFee-
+// <paymentId>) saves in the same submit, keyed by the lease's unit + this
+// period rather than the payment itself, since it's unrelated to rent.
 export async function recordMonthlyRent(
   projectEntityId: string,
   monthIso: string,
@@ -67,6 +69,7 @@ export async function recordMonthlyRent(
   const month = new Date(monthIso);
   const payments = await prisma.rentPayment.findMany({
     where: { period: month, lease: { unit: { projectEntityId } } },
+    include: { lease: { select: { unitId: true } } },
   });
 
   await Promise.all(
@@ -84,10 +87,24 @@ export async function recordMonthlyRent(
           data: { amountPaid: null, paidDate: null },
         });
       }
+
+      const unitId = p.lease.unitId;
+      const feeRaw = formData.get(`filterFee-${p.id}`) as string | null;
+      const fee = feeRaw?.trim() ? Number(feeRaw) : 0;
+      if (fee > 0) {
+        await prisma.filterFee.upsert({
+          where: { unitId_month: { unitId, month } },
+          create: { unitId, month, amount: fee },
+          update: { amount: fee },
+        });
+      } else {
+        await prisma.filterFee.deleteMany({ where: { unitId, month } });
+      }
     }),
   );
 
   revalidatePath("/rent");
   revalidatePath(`/rent/${projectEntityId}`);
+  revalidatePath("/financials");
   redirect(`/rent/${projectEntityId}?month=${monthIso}`);
 }

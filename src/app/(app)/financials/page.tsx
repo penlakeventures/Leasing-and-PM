@@ -11,11 +11,11 @@ const money = (n: number) =>
 export default async function FinancialsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string; edit?: string; snapshotEdit?: string }>;
+  searchParams: Promise<{ month?: string; edit?: string; snapshotEdit?: string; depositsView?: string }>;
 }) {
   await requireOwnerPage();
 
-  const { month: monthParam, edit, snapshotEdit } = await searchParams;
+  const { month: monthParam, edit, snapshotEdit, depositsView } = await searchParams;
   const month = monthParam ? monthStart(new Date(monthParam)) : monthStart();
   const monthIso = month.toISOString();
   const prevMonthIso = shiftMonth(month, -1).toISOString();
@@ -29,10 +29,12 @@ export default async function FinancialsPage({
     paymentsThisMonth,
     expensesThisMonth,
     utilityThisMonth,
+    filterFeesThisMonth,
     depositsThisMonth,
     trailingPayments,
     trailingExpenses,
     trailingUtility,
+    trailingFilterFees,
     allSettings,
   ] = await Promise.all([
     prisma.projectEntity.findMany({ orderBy: { displayOrder: "asc" } }),
@@ -42,6 +44,7 @@ export default async function FinancialsPage({
     }),
     prisma.monthlyExpense.findMany({ where: { month } }),
     prisma.utilityContribution.findMany({ where: { month }, include: { unit: true } }),
+    prisma.filterFee.findMany({ where: { month }, include: { unit: true } }),
     // "Receipt (Return) of Security Deposits" — a cash-flow line the old
     // spreadsheet tracks separately from Net income, not folded into
     // Expenses above; auto-filled the same way Income is, straight from
@@ -53,13 +56,14 @@ export default async function FinancialsPage({
           { dateReturned: { gte: month, lt: nextMonthStart } },
         ],
       },
-      include: { lease: { include: { unit: true } } },
+      include: { lease: { include: { unit: true, tenants: { include: { tenant: true } } } } },
     }),
     prisma.rentPayment.findMany({
       where: { period: { gte: trailingStart, lte: month }, paidDate: { not: null } },
     }),
     prisma.monthlyExpense.findMany({ where: { month: { gte: trailingStart, lte: month } } }),
     prisma.utilityContribution.findMany({ where: { month: { gte: trailingStart, lte: month } } }),
+    prisma.filterFee.findMany({ where: { month: { gte: trailingStart, lte: month } } }),
     prisma.financialSettings.findMany(),
   ]);
 
@@ -80,38 +84,55 @@ export default async function FinancialsPage({
     utilityByProject.set(key, (utilityByProject.get(key) ?? 0) + Number(u.amount));
   }
 
-  const depositsByProject = new Map<string, { received: number; returned: number }>();
+  const filterFeeByProject = new Map<string, number>();
+  for (const f of filterFeesThisMonth) {
+    const key = f.unit.projectEntityId;
+    filterFeeByProject.set(key, (filterFeeByProject.get(key) ?? 0) + Number(f.amount));
+  }
+
+  const depositsByProject = new Map<
+    string,
+    { received: number; returned: number; entries: typeof depositsThisMonth }
+  >();
   for (const d of depositsThisMonth) {
     const key = d.lease.unit.projectEntityId;
-    const entry = depositsByProject.get(key) ?? { received: 0, returned: 0 };
+    const entry = depositsByProject.get(key) ?? { received: 0, returned: 0, entries: [] };
     if (d.dateReceived >= month && d.dateReceived < nextMonthStart) entry.received += Number(d.amount);
     if (d.dateReturned && d.dateReturned >= month && d.dateReturned < nextMonthStart) {
       entry.returned += Number(d.amount);
     }
+    entry.entries.push(d);
     depositsByProject.set(key, entry);
   }
 
   const rows = projects.map((project) => {
     const expenseRow = expenseByProject.get(project.id);
-    const income = (incomeByProject.get(project.id) ?? 0) + Number(expenseRow?.otherIncome ?? 0);
+    const income =
+      (incomeByProject.get(project.id) ?? 0) +
+      (filterFeeByProject.get(project.id) ?? 0) +
+      Number(expenseRow?.otherIncome ?? 0);
     const expenses = totalExpense(expenseRow) + (utilityByProject.get(project.id) ?? 0);
-    const deposits = depositsByProject.get(project.id) ?? { received: 0, returned: 0 };
+    const deposits = depositsByProject.get(project.id) ?? { received: 0, returned: 0, entries: [] };
     return { project, income, expenses, net: income - expenses, deposits };
   });
 
   const totalIncome = rows.reduce((s, r) => s + r.income, 0);
   const totalExpenses = rows.reduce((s, r) => s + r.expenses, 0);
   const totalNet = totalIncome - totalExpenses;
-  const totalDepositsReceived = rows.reduce((s, r) => s + r.deposits.received, 0);
-  const totalDepositsReturned = rows.reduce((s, r) => s + r.deposits.returned, 0);
 
   const trailingIncome =
     trailingPayments.reduce((s, p) => s + Number(p.amountPaid ?? p.amountDue), 0) +
-    trailingExpenses.reduce((s, e) => s + Number(e.otherIncome), 0);
+    trailingExpenses.reduce((s, e) => s + Number(e.otherIncome), 0) +
+    trailingFilterFees.reduce((s, f) => s + Number(f.amount), 0);
   const trailingExpensesTotal =
     trailingExpenses.reduce((s, e) => s + totalExpense(e), 0) +
     trailingUtility.reduce((s, u) => s + Number(u.amount), 0);
   const trailingNet = trailingIncome - trailingExpensesTotal;
+
+  const depositsViewProject = depositsView ? projects.find((p) => p.id === depositsView) : undefined;
+  const depositsViewRow = depositsViewProject
+    ? (depositsByProject.get(depositsViewProject.id) ?? { received: 0, returned: 0, entries: [] })
+    : undefined;
 
   const editingProject = edit ? projects.find((p) => p.id === edit) : undefined;
   const editingExpense = editingProject ? expenseByProject.get(editingProject.id) : undefined;
@@ -161,8 +182,8 @@ export default async function FinancialsPage({
           <Badge tone="amber">Owner only</Badge>
         </div>
         <p className="mt-1 max-w-2xl text-sm text-neutral-500">
-          Rental income below is pulled straight from Rent — nothing to type in there. Other
-          income (anything that isn&apos;t rent, e.g. furnace-filter fees), expenses, and Utility
+          Rental income and Filter fees below are pulled straight from Rent — nothing to type in
+          there. Other income (anything else that isn&apos;t rent), expenses, and Utility
           Contribution to Town are entered once a month, per project, and Net income is computed
           for you.
         </p>
@@ -202,8 +223,14 @@ export default async function FinancialsPage({
       <div>
         <div className="mb-1 flex items-baseline justify-between">
           <h2 className="text-sm font-semibold text-neutral-900">By project — {formatMonth(month)}</h2>
-          <span className="text-xs text-green-700">Income = Rent (auto-filled) + Other income</span>
+          <span className="text-xs text-green-700">
+            Income = Rent + Filter fees (auto-filled) + Other income
+          </span>
         </div>
+        <p className="mb-3 text-sm text-neutral-500">
+          Click a project name for its Annual report, or an Income/Expenses/Security deposits
+          amount to see or change the detail behind it.
+        </p>
         <Table>
           <thead>
             <tr>
@@ -211,30 +238,36 @@ export default async function FinancialsPage({
               <Th>Income</Th>
               <Th>Expenses</Th>
               <Th>Net income</Th>
-              <Th></Th>
+              <Th>Security deposits</Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-neutral-100">
             {rows.map((r) => (
               <tr key={r.project.id} className="hover:bg-neutral-50">
-                <Td>{r.project.internalName}</Td>
-                <Td>{money(r.income)}</Td>
-                <Td>{money(r.expenses)}</Td>
+                <Td>
+                  <Link href={`/financials/${r.project.id}/annual`} className="underline">
+                    {r.project.internalName}
+                  </Link>
+                </Td>
+                <Td>
+                  <Link href={`/rent/${r.project.id}?month=${monthIso}`} className="underline">
+                    {money(r.income)}
+                  </Link>
+                </Td>
+                <Td>
+                  <Link href={`/financials?month=${monthIso}&edit=${r.project.id}`} className="underline">
+                    {money(r.expenses)}
+                  </Link>
+                </Td>
                 <Td>
                   <span className="font-medium">{money(r.net)}</span>
                 </Td>
                 <Td>
                   <Link
-                    href={`/financials?month=${monthIso}&edit=${r.project.id}`}
-                    className="text-sm text-neutral-600 underline"
+                    href={`/financials?month=${monthIso}&depositsView=${r.project.id}`}
+                    className="underline"
                   >
-                    Edit expenses
-                  </Link>{" "}
-                  <Link
-                    href={`/financials/${r.project.id}/annual`}
-                    className="text-sm text-neutral-600 underline"
-                  >
-                    Annual report
+                    {money(r.deposits.received - r.deposits.returned)}
                   </Link>
                 </Td>
               </tr>
@@ -246,49 +279,80 @@ export default async function FinancialsPage({
               <Td>{money(totalIncome)}</Td>
               <Td>{money(totalExpenses)}</Td>
               <Td>{money(totalNet)}</Td>
-              <Td>{null}</Td>
+              <Td>
+                {money(
+                  rows.reduce((s, r) => s + r.deposits.received - r.deposits.returned, 0),
+                )}
+              </Td>
             </tr>
           </tfoot>
         </Table>
       </div>
 
-      <div>
-        <div className="mb-1 flex items-baseline justify-between">
-          <h2 className="text-sm font-semibold text-neutral-900">
-            Security deposits — {formatMonth(month)}
-          </h2>
-          <span className="text-xs text-green-700">Auto-filled from the Trust ledger</span>
+      {depositsViewProject && depositsViewRow && (
+        <div>
+          <div className="mb-1 flex items-baseline justify-between">
+            <h2 className="text-sm font-semibold text-neutral-900">
+              Security deposits — {depositsViewProject.internalName}, {formatMonth(month)}
+            </h2>
+            <span className="text-xs text-green-700">Auto-filled from the Trust ledger</span>
+          </div>
+          <p className="mb-3 text-sm text-neutral-500">
+            Read-only — a cash-flow line, same as the old spreadsheet, kept separate from Net
+            income above. Deposits themselves are only ever edited from each lease&apos;s own page.
+          </p>
+          <Card>
+            <p className="mb-3 text-sm">
+              Received this month: <span className="font-medium">{money(depositsViewRow.received)}</span>
+              {" · "}
+              Returned this month: <span className="font-medium">{money(depositsViewRow.returned)}</span>
+            </p>
+            {depositsViewRow.entries.length > 0 ? (
+              <Table>
+                <thead>
+                  <tr>
+                    <Th>Tenant(s)</Th>
+                    <Th>Unit</Th>
+                    <Th>Amount</Th>
+                    <Th>Received</Th>
+                    <Th>Returned</Th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-100">
+                  {depositsViewRow.entries.map((d) => (
+                    <tr key={d.id}>
+                      <Td>
+                        <Link href={`/leases/${d.leaseId}`} className="underline">
+                          {d.lease.tenants.map((t) => t.tenant.name).join(", ") || "—"}
+                        </Link>
+                      </Td>
+                      <Td>{d.lease.unit.unitNumber}</Td>
+                      <Td>{money(Number(d.amount))}</Td>
+                      <Td>
+                        {d.dateReceived >= month && d.dateReceived < nextMonthStart
+                          ? d.dateReceived.toLocaleDateString()
+                          : "—"}
+                      </Td>
+                      <Td>
+                        {d.dateReturned && d.dateReturned >= month && d.dateReturned < nextMonthStart
+                          ? d.dateReturned.toLocaleDateString()
+                          : "—"}
+                      </Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            ) : (
+              <p className="text-sm text-neutral-500">No deposit activity this month.</p>
+            )}
+            <div className="mt-4">
+              <LinkButton href={`/financials?month=${monthIso}`} variant="secondary">
+                Close
+              </LinkButton>
+            </div>
+          </Card>
         </div>
-        <p className="mb-3 text-sm text-neutral-500">
-          A cash-flow line, same as the old spreadsheet — kept separate from Net income above, not
-          folded into it.
-        </p>
-        <Table>
-          <thead>
-            <tr>
-              <Th>Project</Th>
-              <Th>Deposits received</Th>
-              <Th>Deposits returned</Th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-neutral-100">
-            {rows.map((r) => (
-              <tr key={r.project.id} className="hover:bg-neutral-50">
-                <Td>{r.project.internalName}</Td>
-                <Td>{money(r.deposits.received)}</Td>
-                <Td>{money(r.deposits.returned)}</Td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr className="border-t border-neutral-200 bg-neutral-50 font-medium">
-              <Td>Total</Td>
-              <Td>{money(totalDepositsReceived)}</Td>
-              <Td>{money(totalDepositsReturned)}</Td>
-            </tr>
-          </tfoot>
-        </Table>
-      </div>
+      )}
 
       {editingProject && (
         <div>
@@ -308,7 +372,7 @@ export default async function FinancialsPage({
                   <Field
                     label="Other income"
                     htmlFor="otherIncome"
-                    hint="Not rent — e.g. furnace-filter fees. Rental income itself comes from Rent, not here."
+                    hint="Anything that isn't rent or a filter fee — those are entered on the Rent tab, not here."
                   >
                     <Input
                       id="otherIncome"
