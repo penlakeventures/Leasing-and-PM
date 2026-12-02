@@ -121,7 +121,7 @@ export default async function ProjectRentPage({
                 </tbody>
               </Table>
               <div className="mt-4">
-                <Button type="submit">Save this period&apos;s rent</Button>
+                <Button type="submit">Save rents</Button>
               </div>
             </form>
           </NoEnterSubmit>
