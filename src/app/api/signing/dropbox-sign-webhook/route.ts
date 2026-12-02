@@ -102,7 +102,16 @@ async function fileSignedLease(signatureRequestId: string): Promise<void> {
     const now = new Date();
     await prisma.lease.update({
       where: { id: lease.id },
-      data: { signatureCompletedAt: now, signedDate: now },
+      // signedDate means "genuinely signed" elsewhere in the app — the
+      // Leases list's Active/Unsigned status, and the delete-lease guard,
+      // both read it that way. A completed *test* send is neither, so it
+      // only gets signatureCompletedAt (confirmed via a real test lease
+      // both parties completed: it showed as Active on the Leases list,
+      // and the delete-lease guard still refused it, with the old
+      // unconditional signedDate stamp here as the actual cause).
+      data: lease.signatureTestMode
+        ? { signatureCompletedAt: now }
+        : { signatureCompletedAt: now, signedDate: now },
     });
     revalidatePath(`/leases/${lease.id}`);
   } catch (e) {
