@@ -53,8 +53,12 @@ export default async function LeaseDetailPage({
 
   // A real signed lease is never deletable from here — only while it's
   // still a test send, or a prospect's unsigned lease that never went
-  // anywhere (ghosted).
-  const canDelete = !lease.signatureCompletedAt && !lease.signedDate;
+  // anywhere (ghosted). A *test* send completing (signatureCompletedAt
+  // set, signatureTestMode true) isn't a real signed lease — it's
+  // exactly the case this button exists to clean up — so it doesn't
+  // block deletion the way a real completion or a manual Signed date do.
+  const canDelete =
+    !lease.signedDate && (!lease.signatureCompletedAt || lease.signatureTestMode);
 
   const leaseTenants = lease.tenants.map((lt) => lt.tenant);
   const signingDefaults = buildLeaseMergeFields({

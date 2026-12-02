@@ -628,20 +628,22 @@ export async function sendLeaseForSignature(leaseId: string, formData: FormData)
 }
 
 // Deletes a lease outright, but only while it's still unsigned —
-// signatureCompletedAt (a real Dropbox Sign completion) and signedDate (a
-// lease signed some other way, on paper) both block it, so a real signed
-// lease is never one click from gone. Covers two cases: cleaning up a
-// test send used to verify Dropbox Sign, and a prospect who never signs
-// and ghosts, so that dead lease record doesn't just sit around forever.
-// RentPayment and SecurityDeposit both block a Lease delete at the
-// database level (onDelete: Restrict) — in practice neither should exist
-// yet on an unsigned lease, but they're cleared first regardless so the
-// delete can't fail partway through.
+// signatureCompletedAt from a *real* Dropbox Sign completion, and
+// signedDate (a lease signed some other way, on paper), both block it, so
+// a real signed lease is never one click from gone. A completed *test*
+// send (signatureTestMode true) doesn't block it — that's exactly the
+// case this exists to clean up, and it was never a real lease. Covers two
+// cases: cleaning up a test send used to verify Dropbox Sign, and a
+// prospect who never signs and ghosts, so that dead lease record doesn't
+// just sit around forever. RentPayment and SecurityDeposit both block a
+// Lease delete at the database level (onDelete: Restrict) — in practice
+// neither should exist yet on an unsigned lease, but they're cleared
+// first regardless so the delete can't fail partway through.
 export async function deleteLease(leaseId: string) {
   const lease = await prisma.lease.findUnique({ where: { id: leaseId } });
   if (!lease) redirect("/leases");
 
-  if (lease.signatureCompletedAt || lease.signedDate) {
+  if (lease.signedDate || (lease.signatureCompletedAt && !lease.signatureTestMode)) {
     redirect(
       `/leases/${leaseId}?error=${encodeURIComponent("This lease has already been signed — it can't be deleted.")}`,
     );
