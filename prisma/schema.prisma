@@ -69,6 +69,7 @@ model ProjectEntity {
   complianceRecords ComplianceRecord[]
   monthlyExpenses   MonthlyExpense[]
   financialSettings FinancialSettings?
+  fixedExpenseRates FixedExpenseRate[]
 
   @@map("project_entities")
 }
@@ -480,6 +481,30 @@ model FilterFee {
   @@unique([unitId, month])
   @@index([month])
   @@map("filter_fees")
+}
+
+// Mortgage, property tax, and insurance — truly fixed per project, unlike
+// every other MonthlyExpense category, so they shouldn't have to be
+// retyped every month. One row per project per category per "effective
+// from" month; the most recent row at or before a given month is what
+// applies (falling back to the earliest row for any month before all of
+// them), so a refinance or a tax reassessment just adds a new row
+// instead of overwriting history. MonthlyExpense.mortgage/propertyTax/
+// insurance are left in place as legacy columns from before this existed,
+// no longer read by totalExpense().
+model FixedExpenseRate {
+  id              String        @id @default(cuid())
+  projectEntityId String
+  projectEntity   ProjectEntity @relation(fields: [projectEntityId], references: [id], onDelete: Cascade)
+  category        String // "mortgage" | "propertyTax" | "insurance" — see FIXED_EXPENSE_CATEGORIES
+  amount          Decimal       @db.Decimal(10, 2)
+  effectiveFrom   DateTime // first month (UTC midnight of the 1st) this amount applies from
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@unique([projectEntityId, category, effectiveFrom])
+  @@index([projectEntityId, category])
+  @@map("fixed_expense_rates")
 }
 
 // The rarely-changing, owner-only portfolio figures (property value, loan

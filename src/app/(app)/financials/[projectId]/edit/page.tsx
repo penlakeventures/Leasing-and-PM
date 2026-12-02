@@ -2,7 +2,15 @@ import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import { Card, Field, Input, Button, PageHeader, LinkButton } from "@/components/ui";
 import { requireOwnerPage } from "@/lib/require-owner";
-import { EXPENSE_CATEGORIES, EXPENSE_GROUPS, monthStart, shiftMonth, formatMonth } from "@/lib/finance";
+import {
+  EXPENSE_CATEGORIES,
+  EXPENSE_GROUPS,
+  FIXED_EXPENSE_CATEGORIES,
+  fixedExpenseAmount,
+  monthStart,
+  shiftMonth,
+  formatMonth,
+} from "@/lib/finance";
 import { upsertMonthlyExpense, upsertUtilityContributions } from "@/lib/actions/finance";
 import Link from "next/link";
 
@@ -61,6 +69,8 @@ export default async function EditFinancialsPage({
   });
   const utilityByUnit = new Map(contributions.map((c) => [c.unitId, Number(c.amount)]));
 
+  const fixedRates = await prisma.fixedExpenseRate.findMany({ where: { projectEntityId: projectId } });
+
   return (
     <div className="space-y-6">
       <PageHeader title={`Edit income & expenses — ${project.internalName}`} />
@@ -84,6 +94,23 @@ export default async function EditFinancialsPage({
           Back to Financials
         </LinkButton>
       </div>
+
+      <Card className="bg-neutral-50">
+        <p className="text-sm text-neutral-600">
+          Fixed, for {formatMonth(month)} — set on the{" "}
+          <Link href={`/financials?month=${monthIso}&snapshotEdit=${projectId}`} className="underline">
+            Portfolio snapshot
+          </Link>
+          , not here:{" "}
+          {FIXED_EXPENSE_CATEGORIES.map((c, i) => (
+            <span key={c.key}>
+              {i > 0 && ", "}
+              {c.label} {money(fixedExpenseAmount(fixedRates, c.key, month))}
+            </span>
+          ))}
+          .
+        </p>
+      </Card>
 
       <Card>
         <form action={upsertMonthlyExpense.bind(null, projectId, monthIso)} className="space-y-6">

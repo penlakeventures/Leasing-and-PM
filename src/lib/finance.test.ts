@@ -5,6 +5,8 @@ import {
   formatMonth,
   totalExpense,
   EXPENSE_CATEGORIES,
+  fixedExpenseAmount,
+  totalFixedExpense,
   fiscalYearEndFor,
   fiscalYearMonths,
 } from "./finance";
@@ -50,7 +52,7 @@ describe("totalExpense", () => {
   });
 
   it("treats a missing category as zero", () => {
-    expect(totalExpense({ mortgage: 500 } as never)).toBe(500);
+    expect(totalExpense({ maintenance: 500 } as never)).toBe(500);
   });
 
   it("returns 0 for null or undefined", () => {
@@ -61,7 +63,44 @@ describe("totalExpense", () => {
   it("coerces Prisma Decimal-like string values to numbers", () => {
     // In real use these fields come back as Prisma Decimal objects that
     // stringify to a plain numeric string, not a JS number.
-    expect(totalExpense({ mortgage: "500.50", propertyTax: "100.25" } as never)).toBeCloseTo(600.75);
+    expect(totalExpense({ maintenance: "500.50", legal: "100.25" } as never)).toBeCloseTo(600.75);
+  });
+});
+
+describe("fixedExpenseAmount / totalFixedExpense", () => {
+  const rate = (category: string, amount: number, effectiveFrom: Date) => ({
+    category,
+    amount,
+    effectiveFrom,
+  });
+
+  it("returns 0 when no rates are on file for the category", () => {
+    expect(fixedExpenseAmount([], "mortgage", monthStart())).toBe(0);
+  });
+
+  it("uses the earliest rate for a month before every rate on file", () => {
+    const rates = [rate("mortgage", 6458, new Date(Date.UTC(2026, 4, 1)))];
+    expect(fixedExpenseAmount(rates, "mortgage", new Date(Date.UTC(2025, 0, 1)))).toBe(6458);
+  });
+
+  it("picks the most recent rate at or before the given month — e.g. a refinance", () => {
+    const rates = [
+      rate("mortgage", 6458, new Date(Date.UTC(2020, 0, 1))),
+      rate("mortgage", 8636.55, new Date(Date.UTC(2026, 4, 1))),
+    ];
+    expect(fixedExpenseAmount(rates, "mortgage", new Date(Date.UTC(2026, 2, 1)))).toBe(6458);
+    expect(fixedExpenseAmount(rates, "mortgage", new Date(Date.UTC(2026, 4, 1)))).toBe(8636.55);
+    expect(fixedExpenseAmount(rates, "mortgage", new Date(Date.UTC(2026, 9, 1)))).toBe(8636.55);
+  });
+
+  it("sums all three fixed categories for totalFixedExpense", () => {
+    const month = new Date(Date.UTC(2026, 4, 1));
+    const rates = [
+      rate("mortgage", 1000, month),
+      rate("propertyTax", 200, month),
+      rate("insurance", 50, month),
+    ];
+    expect(totalFixedExpense(rates, month)).toBe(1250);
   });
 });
 

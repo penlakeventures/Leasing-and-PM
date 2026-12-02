@@ -23,9 +23,6 @@ export function formatMonth(month: Date): string {
 // the same way the old spreadsheet visually grouped them, so the edit
 // form can render the same sections instead of one long flat list.
 export const EXPENSE_CATEGORIES = [
-  { key: "mortgage", label: "Mortgage / loan payment", group: "Operating" },
-  { key: "propertyTax", label: "Property tax", group: "Operating" },
-  { key: "insurance", label: "Property insurance", group: "Operating" },
   { key: "propertyManagementFee", label: "Property management fee", group: "Operating" },
   { key: "leasingFee", label: "Leasing fee", group: "Operating" },
   { key: "maintenance", label: "Maintenance", group: "Operating" },
@@ -66,4 +63,39 @@ export type ExpenseCategoryKey = (typeof EXPENSE_CATEGORIES)[number]["key"];
 export function totalExpense(expense: Record<ExpenseCategoryKey, unknown> | null | undefined): number {
   if (!expense) return 0;
   return EXPENSE_CATEGORIES.reduce((sum, c) => sum + Number(expense[c.key] ?? 0), 0);
+}
+
+// Mortgage, property tax, and insurance — fixed per project, set once on
+// the Portfolio snapshot instead of retyped every month on the Edit
+// income & expenses page. See the FixedExpenseRate model for why this
+// is a list of effective-dated rates rather than one number.
+export const FIXED_EXPENSE_CATEGORIES = [
+  { key: "mortgage", label: "Mortgage / loan payment" },
+  { key: "propertyTax", label: "Property tax" },
+  { key: "insurance", label: "Property insurance" },
+] as const;
+
+export type FixedExpenseCategoryKey = (typeof FIXED_EXPENSE_CATEGORIES)[number]["key"];
+
+type FixedRateLike = { category: string; amount: unknown; effectiveFrom: Date };
+
+// The amount in effect for `month`: the most recent rate at or before
+// it, or — for a month earlier than every rate on file — the earliest
+// rate, so setting a single rate once still covers a project's whole
+// history instead of reading as $0 before it was entered.
+export function fixedExpenseAmount(
+  rates: FixedRateLike[],
+  category: FixedExpenseCategoryKey,
+  month: Date,
+): number {
+  const sorted = rates
+    .filter((r) => r.category === category)
+    .sort((a, b) => a.effectiveFrom.getTime() - b.effectiveFrom.getTime());
+  if (sorted.length === 0) return 0;
+  const atOrBefore = [...sorted].reverse().find((r) => r.effectiveFrom.getTime() <= month.getTime());
+  return Number((atOrBefore ?? sorted[0]).amount);
+}
+
+export function totalFixedExpense(rates: FixedRateLike[], month: Date): number {
+  return FIXED_EXPENSE_CATEGORIES.reduce((sum, c) => sum + fixedExpenseAmount(rates, c.key, month), 0);
 }

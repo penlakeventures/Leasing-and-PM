@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireOwnerAction } from "@/lib/require-owner";
-import { EXPENSE_CATEGORIES } from "@/lib/finance";
+import { EXPENSE_CATEGORIES, FIXED_EXPENSE_CATEGORIES, monthStart } from "@/lib/finance";
 
 // One row per project per month — see MonthlyExpense's own comment in
 // schema.prisma for why this is the one thing here that's hand-entered
@@ -96,4 +96,48 @@ export async function upsertFinancialSettings(projectEntityId: string, formData:
 
   revalidatePath("/financials");
   redirect("/financials");
+}
+
+// Mortgage, property tax, and insurance — see FixedExpenseRate's own
+// comment in schema.prisma. "Starting month" input is type="month"
+// (e.g. "2026-05"), so it's parsed as UTC rather than the server's local
+// time, matching every other month marker in this app.
+export async function addFixedExpenseRate(
+  projectEntityId: string,
+  monthIso: string,
+  formData: FormData,
+) {
+  await requireOwnerAction();
+
+  const category = formData.get("category") as string;
+  const amountRaw = formData.get("amount") as string;
+  const effectiveFromRaw = formData.get("effectiveFrom") as string;
+  if (!FIXED_EXPENSE_CATEGORIES.some((c) => c.key === category) || !amountRaw || !effectiveFromRaw) {
+    redirect(`/financials?month=${monthIso}&snapshotEdit=${projectEntityId}`);
+  }
+
+  const amount = Number(amountRaw);
+  const effectiveFrom = monthStart(new Date(`${effectiveFromRaw}-01T00:00:00Z`));
+
+  await prisma.fixedExpenseRate.upsert({
+    where: { projectEntityId_category_effectiveFrom: { projectEntityId, category, effectiveFrom } },
+    create: { projectEntityId, category, amount, effectiveFrom },
+    update: { amount },
+  });
+
+  revalidatePath("/financials");
+  redirect(`/financials?month=${monthIso}&snapshotEdit=${projectEntityId}`);
+}
+
+export async function deleteFixedExpenseRate(
+  projectEntityId: string,
+  monthIso: string,
+  rateId: string,
+) {
+  await requireOwnerAction();
+
+  await prisma.fixedExpenseRate.delete({ where: { id: rateId } });
+
+  revalidatePath("/financials");
+  redirect(`/financials?month=${monthIso}&snapshotEdit=${projectEntityId}`);
 }

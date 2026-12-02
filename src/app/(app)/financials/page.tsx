@@ -1,8 +1,15 @@
 import { prisma } from "@/lib/prisma";
 import { Card, Field, Input, Button, Table, Th, Td, Badge, LinkButton } from "@/components/ui";
 import { requireOwnerPage } from "@/lib/require-owner";
-import { monthStart, shiftMonth, formatMonth, totalExpense } from "@/lib/finance";
-import { upsertFinancialSettings } from "@/lib/actions/finance";
+import {
+  monthStart,
+  shiftMonth,
+  formatMonth,
+  totalExpense,
+  totalFixedExpense,
+  FIXED_EXPENSE_CATEGORIES,
+} from "@/lib/finance";
+import { upsertFinancialSettings, addFixedExpenseRate, deleteFixedExpenseRate } from "@/lib/actions/finance";
 import Link from "next/link";
 
 const money = (n: number) =>
@@ -36,6 +43,7 @@ export default async function FinancialsPage({
     trailingUtility,
     trailingFilterFees,
     allSettings,
+    allFixedExpenseRates,
   ] = await Promise.all([
     prisma.projectEntity.findMany({ orderBy: { displayOrder: "asc" } }),
     prisma.rentPayment.findMany({
@@ -65,9 +73,21 @@ export default async function FinancialsPage({
     prisma.utilityContribution.findMany({ where: { month: { gte: trailingStart, lte: month } } }),
     prisma.filterFee.findMany({ where: { month: { gte: trailingStart, lte: month } } }),
     prisma.financialSettings.findMany(),
+    // Fetched in full, not just this month/trailing window — the most
+    // recent rate *at or before* a given month is what applies, so
+    // computing that for any month needs every rate on file, not just
+    // ones dated within the window being displayed.
+    prisma.fixedExpenseRate.findMany(),
   ]);
 
   const settingsByProject = new Map(allSettings.map((s) => [s.projectEntityId, s]));
+
+  const fixedRatesByProject = new Map<string, typeof allFixedExpenseRates>();
+  for (const r of allFixedExpenseRates) {
+    const list = fixedRatesByProject.get(r.projectEntityId) ?? [];
+    list.push(r);
+    fixedRatesByProject.set(r.projectEntityId, list);
+  }
 
   const incomeByProject = new Map<string, number>();
   for (const p of paymentsThisMonth) {
@@ -111,7 +131,8 @@ export default async function FinancialsPage({
       (incomeByProject.get(project.id) ?? 0) +
       (filterFeeByProject.get(project.id) ?? 0) +
       Number(expenseRow?.otherIncome ?? 0);
-    const expenses = totalExpense(expenseRow) + (utilityByProject.get(project.id) ?? 0);
+    const fixedExpense = totalFixedExpense(fixedRatesByProject.get(project.id) ?? [], month);
+    const expenses = totalExpense(expenseRow) + (utilityByProject.get(project.id) ?? 0) + fixedExpense;
     const deposits = depositsByProject.get(project.id) ?? { received: 0, returned: 0, entries: [] };
     return { project, income, expenses, net: income - expenses, deposits };
   });
@@ -120,13 +141,20 @@ export default async function FinancialsPage({
   const totalExpenses = rows.reduce((s, r) => s + r.expenses, 0);
   const totalNet = totalIncome - totalExpenses;
 
+  const trailingMonths = Array.from({ length: 12 }, (_, i) => shiftMonth(trailingStart, i));
+  const trailingFixedExpenseTotal = projects.reduce((sum, project) => {
+    const rates = fixedRatesByProject.get(project.id) ?? [];
+    return sum + trailingMonths.reduce((s, m) => s + totalFixedExpense(rates, m), 0);
+  }, 0);
+
   const trailingIncome =
     trailingPayments.reduce((s, p) => s + Number(p.amountPaid ?? p.amountDue), 0) +
     trailingExpenses.reduce((s, e) => s + Number(e.otherIncome), 0) +
     trailingFilterFees.reduce((s, f) => s + Number(f.amount), 0);
   const trailingExpensesTotal =
     trailingExpenses.reduce((s, e) => s + totalExpense(e), 0) +
-    trailingUtility.reduce((s, u) => s + Number(u.amount), 0);
+    trailingUtility.reduce((s, u) => s + Number(u.amount), 0) +
+    trailingFixedExpenseTotal;
   const trailingNet = trailingIncome - trailingExpensesTotal;
 
   const editingSnapshotProject = snapshotEdit ? projects.find((p) => p.id === snapshotEdit) : undefined;
@@ -184,7 +212,8 @@ export default async function FinancialsPage({
         <div className="mb-1 flex items-baseline justify-between">
           <h2 className="text-sm font-semibold text-neutral-900">By project — {formatMonth(month)}</h2>
           <span className="text-xs text-green-700">
-            Income = Rent + Filter fees (auto-filled) + Other income
+            Income = Rent + Filter fees (auto-filled) + Other income. Expenses include Mortgage,
+            Property tax, and Insurance (fixed, auto-filled — set on the Portfolio snapshot).
           </span>
         </div>
         <p className="mb-3 text-sm text-neutral-500">
@@ -359,6 +388,85 @@ export default async function FinancialsPage({
                 </LinkButton>
               </div>
             </form>
+          </Card>
+
+          <h3 className="mb-1 mt-6 text-sm font-semibold text-neutral-900">
+            Fixed monthly expenses — {editingSnapshotProject.internalName}
+          </h3>
+          <p className="mb-3 text-sm text-neutral-500">
+            Mortgage, property tax, and insurance, set here instead of re-entered every rent cycle
+            — every month automatically uses the most recent amount below at or before it. Add a
+            new amount (with the month it starts applying) when one of these actually changes —
+            e.g. a refinance or a tax reassessment — rather than editing the old one, so past
+            months keep using the old amount.
+          </p>
+          <Card>
+            <div className="space-y-6">
+              {FIXED_EXPENSE_CATEGORIES.map((c) => {
+                const rates = (fixedRatesByProject.get(editingSnapshotProject.id) ?? [])
+                  .filter((r) => r.category === c.key)
+                  .sort((a, b) => b.effectiveFrom.getTime() - a.effectiveFrom.getTime());
+                return (
+                  <div key={c.key}>
+                    <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">
+                      {c.label}
+                    </h4>
+                    {rates.length > 0 ? (
+                      <ul className="mb-3 space-y-1 text-sm text-neutral-700">
+                        {rates.map((r) => (
+                          <li key={r.id} className="flex items-center gap-3">
+                            <span>
+                              {money(Number(r.amount))} starting {formatMonth(r.effectiveFrom)}
+                            </span>
+                            <form
+                              action={deleteFixedExpenseRate.bind(
+                                null,
+                                editingSnapshotProject.id,
+                                monthIso,
+                                r.id,
+                              )}
+                            >
+                              <button type="submit" className="text-xs text-neutral-500 underline">
+                                Remove
+                              </button>
+                            </form>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mb-3 text-sm text-neutral-500">Not set yet — add one below.</p>
+                    )}
+                    <form
+                      action={addFixedExpenseRate.bind(null, editingSnapshotProject.id, monthIso)}
+                      className="flex flex-wrap items-end gap-3"
+                    >
+                      <input type="hidden" name="category" value={c.key} />
+                      <Field label="Amount" htmlFor={`amount-${c.key}`}>
+                        <Input
+                          id={`amount-${c.key}`}
+                          name="amount"
+                          type="number"
+                          step="0.01"
+                          min={0}
+                          required
+                        />
+                      </Field>
+                      <Field label="Starting month" htmlFor={`effectiveFrom-${c.key}`}>
+                        <Input
+                          id={`effectiveFrom-${c.key}`}
+                          name="effectiveFrom"
+                          type="month"
+                          required
+                        />
+                      </Field>
+                      <Button type="submit" variant="secondary">
+                        Add
+                      </Button>
+                    </form>
+                  </div>
+                );
+              })}
+            </div>
           </Card>
         </div>
       )}

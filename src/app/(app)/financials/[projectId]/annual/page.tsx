@@ -3,7 +3,14 @@ import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import { Card, Table, Th, Td, Badge, PageHeader, LinkButton } from "@/components/ui";
 import { requireOwnerPage } from "@/lib/require-owner";
-import { EXPENSE_CATEGORIES, EXPENSE_GROUPS, fiscalYearEndFor, fiscalYearMonths } from "@/lib/finance";
+import {
+  EXPENSE_CATEGORIES,
+  EXPENSE_GROUPS,
+  FIXED_EXPENSE_CATEGORIES,
+  fixedExpenseAmount,
+  fiscalYearEndFor,
+  fiscalYearMonths,
+} from "@/lib/finance";
 import Link from "next/link";
 
 const money = (n: number) =>
@@ -32,7 +39,7 @@ export default async function AnnualReportPage({
   const project = await prisma.projectEntity.findUnique({ where: { id: projectId } });
   if (!project) notFound();
 
-  const [units, payments, expenses, utilityContributions, filterFees, deposits] = await Promise.all([
+  const [units, payments, expenses, utilityContributions, filterFees, deposits, fixedRates] = await Promise.all([
     prisma.unit.findMany({ where: { projectEntityId: projectId }, orderBy: { unitNumber: "asc" } }),
     prisma.rentPayment.findMany({
       where: {
@@ -62,6 +69,7 @@ export default async function AnnualReportPage({
         ],
       },
     }),
+    prisma.fixedExpenseRate.findMany({ where: { projectEntityId: projectId } }),
   ]);
 
   const monthKey = (d: Date) => d.toISOString();
@@ -140,10 +148,15 @@ export default async function AnnualReportPage({
     const filterFeeTotal = units.reduce((s, u) => s + (filterFee.get(u.id)?.get(key) ?? 0), 0);
     return rentTotal + filterFeeTotal + (otherIncome.get(key) ?? 0);
   });
-  const totalExpenseByMonth = monthKeys.map((key) => {
+  const totalExpenseByMonth = months.map((m, i) => {
+    const key = monthKeys[i];
     const categoryTotal = EXPENSE_CATEGORIES.reduce((s, c) => s + (expense.get(c.key)?.get(key) ?? 0), 0);
     const utilityTotal = units.reduce((s, u) => s + (utility.get(u.id)?.get(key) ?? 0), 0);
-    return categoryTotal + utilityTotal;
+    const fixedTotal = FIXED_EXPENSE_CATEGORIES.reduce(
+      (s, c) => s + fixedExpenseAmount(fixedRates, c.key, m),
+      0,
+    );
+    return categoryTotal + utilityTotal + fixedTotal;
   });
   const netByMonth = monthKeys.map((_, i) => totalIncomeByMonth[i] - totalExpenseByMonth[i]);
 
@@ -237,6 +250,15 @@ export default async function AnnualReportPage({
                     <Td key={monthKey(m) + group} />
                   ))}
                 </tr>
+                {group === "Operating" &&
+                  FIXED_EXPENSE_CATEGORIES.map((c) => (
+                    <tr key={c.key}>
+                      <Td className="pl-6">{c.label}</Td>
+                      {months.map((m) => (
+                        <Td key={monthKey(m) + c.key}>{money(fixedExpenseAmount(fixedRates, c.key, m))}</Td>
+                      ))}
+                    </tr>
+                  ))}
                 {EXPENSE_CATEGORIES.filter((c) => c.group === group).map((c) => (
                   <tr key={c.key}>
                     <Td className="pl-6">{c.label}</Td>
