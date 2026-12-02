@@ -5,6 +5,7 @@ import { ensureCurrentPeriodPayments } from "@/lib/rent-reminders";
 import { recordMonthlyRent } from "@/lib/actions/rent-payments";
 import { monthStart, shiftMonth, formatMonth } from "@/lib/finance";
 import { requireOwnerPage } from "@/lib/require-owner";
+import { NoEnterSubmit } from "@/components/no-enter-submit";
 import Link from "next/link";
 
 // The month-end, one-project-at-a-time entry screen — matches the owner's
@@ -50,9 +51,10 @@ export default async function ProjectRentPage({
     <div className="space-y-6">
       <PageHeader title={`Record rent — ${project.internalName}`} />
       <p className="text-sm text-neutral-500">
-        Type in what was actually collected for each unit this period, then save once — matches
-        the old spreadsheet&apos;s monthly routine. Leaving a box blank or at $0 marks that charge
-        unpaid, even if it was marked paid some other way before.
+        Type in what was actually collected for each unit this period — not necessarily the
+        amount due shown for reference, since that can differ (a tenant paying for a furnace
+        filter change, for example) — then save once. Leaving a box blank or at $0 marks that
+        charge unpaid, even if it was marked paid some other way before.
       </p>
 
       <div className="flex items-center justify-center gap-4">
@@ -75,51 +77,54 @@ export default async function ProjectRentPage({
         <EmptyState>No active leases for {project.internalName} in {formatMonth(month)}.</EmptyState>
       ) : (
         <Card>
-          <form action={recordWithId}>
-            <Table>
-              <thead>
-                <tr>
-                  <Th>Unit</Th>
-                  <Th>Tenant(s)</Th>
-                  <Th>Amount due</Th>
-                  <Th>Amount collected</Th>
-                  <Th>Status</Th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-100">
-                {payments.map((p) => (
-                  <tr key={p.id}>
-                    <Td>
-                      <Link href={`/leases/${p.leaseId}`} className="underline">
-                        {p.lease.unit.unitNumber}
-                      </Link>
-                    </Td>
-                    <Td>{p.lease.tenants.map((t) => t.tenant.name).join(", ") || "—"}</Td>
-                    <Td>${p.amountDue.toString()}</Td>
-                    <Td>
-                      <Input
-                        name={`amount-${p.id}`}
-                        type="number"
-                        step="0.01"
-                        min={0}
-                        defaultValue={p.amountPaid ? String(p.amountPaid) : String(p.amountDue)}
-                      />
-                    </Td>
-                    <Td>
-                      {p.paidDate ? (
-                        <Badge tone="green">Paid {p.paidDate.toLocaleDateString()}</Badge>
-                      ) : (
-                        <Badge tone="amber">Unpaid</Badge>
-                      )}
-                    </Td>
+          <NoEnterSubmit>
+            <form action={recordWithId}>
+              <Table>
+                <thead>
+                  <tr>
+                    <Th>Unit</Th>
+                    <Th>Tenant(s)</Th>
+                    <Th>Amount due</Th>
+                    <Th>Amount collected</Th>
+                    <Th>Status</Th>
                   </tr>
-                ))}
-              </tbody>
-            </Table>
-            <div className="mt-4">
-              <Button type="submit">Save this period&apos;s rent</Button>
-            </div>
-          </form>
+                </thead>
+                <tbody className="divide-y divide-neutral-100">
+                  {payments.map((p) => (
+                    <tr key={p.id}>
+                      <Td>
+                        <Link href={`/leases/${p.leaseId}`} className="underline">
+                          {p.lease.unit.unitNumber}
+                        </Link>
+                      </Td>
+                      <Td>{p.lease.tenants.map((t) => t.tenant.name).join(", ") || "—"}</Td>
+                      <Td>${p.amountDue.toString()}</Td>
+                      <Td>
+                        <Input
+                          name={`amount-${p.id}`}
+                          type="number"
+                          step="0.01"
+                          min={0}
+                          placeholder={`$${p.amountDue}`}
+                          defaultValue={p.amountPaid ? String(p.amountPaid) : ""}
+                        />
+                      </Td>
+                      <Td>
+                        {p.paidDate ? (
+                          <Badge tone="green">Paid {p.paidDate.toLocaleDateString()}</Badge>
+                        ) : (
+                          <Badge tone="amber">Unpaid</Badge>
+                        )}
+                      </Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+              <div className="mt-4">
+                <Button type="submit">Save this period&apos;s rent</Button>
+              </div>
+            </form>
+          </NoEnterSubmit>
         </Card>
       )}
     </div>
