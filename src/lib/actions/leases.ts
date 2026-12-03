@@ -456,7 +456,7 @@ export async function uploadLeaseDocument(leaseId: string, formData: FormData) {
   }
 
   revalidatePath(`/leases/${leaseId}`);
-  redirect(`/leases/${leaseId}`);
+  redirect(`${withSaved(`/leases/${leaseId}`)}&savedSection=upload`);
 }
 
 // Points this lease at a different Dropbox folder — e.g. the folder staff

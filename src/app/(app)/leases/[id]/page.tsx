@@ -149,6 +149,7 @@ export default async function LeaseDetailPage({
         documentLink={lease.documentLink}
         canUpload={Boolean(lease.documentsFolderPath)}
         uploadAction={uploadWithId}
+        uploaded={saved === "1" && savedSection === "upload"}
       />
 
       <LeaseFolderLinkPanel
