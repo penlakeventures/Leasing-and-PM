@@ -69,7 +69,11 @@ export async function upsertUtilityContributions(
   redirect(`/financials?month=${monthIso}`);
 }
 
-export async function upsertFinancialSettings(projectEntityId: string, formData: FormData) {
+export async function upsertFinancialSettings(
+  projectEntityId: string,
+  monthIso: string,
+  formData: FormData,
+) {
   await requireOwnerAction();
 
   const numberOrNull = (name: string) => {
@@ -95,7 +99,7 @@ export async function upsertFinancialSettings(projectEntityId: string, formData:
   });
 
   revalidatePath("/financials");
-  redirect("/financials");
+  redirect(`/financials?month=${monthIso}`);
 }
 
 // Mortgage, property tax, and insurance — see FixedExpenseRate's own
@@ -113,7 +117,7 @@ export async function addFixedExpenseRate(
   const amountRaw = formData.get("amount") as string;
   const effectiveFromRaw = formData.get("effectiveFrom") as string;
   if (!FIXED_EXPENSE_CATEGORIES.some((c) => c.key === category) || !amountRaw || !effectiveFromRaw) {
-    redirect(`/financials?month=${monthIso}&snapshotEdit=${projectEntityId}`);
+    redirect(`/financials/${projectEntityId}/snapshot?month=${monthIso}`);
   }
 
   const amount = Number(amountRaw);
@@ -126,7 +130,7 @@ export async function addFixedExpenseRate(
   });
 
   revalidatePath("/financials");
-  redirect(`/financials?month=${monthIso}&snapshotEdit=${projectEntityId}`);
+  redirect(`/financials/${projectEntityId}/snapshot?month=${monthIso}`);
 }
 
 export async function deleteFixedExpenseRate(
@@ -139,5 +143,5 @@ export async function deleteFixedExpenseRate(
   await prisma.fixedExpenseRate.delete({ where: { id: rateId } });
 
   revalidatePath("/financials");
-  redirect(`/financials?month=${monthIso}&snapshotEdit=${projectEntityId}`);
+  redirect(`/financials/${projectEntityId}/snapshot?month=${monthIso}`);
 }

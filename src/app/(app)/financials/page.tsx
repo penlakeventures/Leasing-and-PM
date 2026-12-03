@@ -1,15 +1,7 @@
 import { prisma } from "@/lib/prisma";
-import { Card, Field, Input, Button, Table, Th, Td, Badge, LinkButton } from "@/components/ui";
+import { Card, Table, Th, Td, Badge } from "@/components/ui";
 import { requireOwnerPage } from "@/lib/require-owner";
-import {
-  monthStart,
-  shiftMonth,
-  formatMonth,
-  totalExpense,
-  totalFixedExpense,
-  FIXED_EXPENSE_CATEGORIES,
-} from "@/lib/finance";
-import { upsertFinancialSettings, addFixedExpenseRate, deleteFixedExpenseRate } from "@/lib/actions/finance";
+import { monthStart, shiftMonth, formatMonth, totalExpense, totalFixedExpense } from "@/lib/finance";
 import Link from "next/link";
 
 const money = (n: number) =>
@@ -18,11 +10,11 @@ const money = (n: number) =>
 export default async function FinancialsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string; snapshotEdit?: string }>;
+  searchParams: Promise<{ month?: string }>;
 }) {
   await requireOwnerPage();
 
-  const { month: monthParam, snapshotEdit } = await searchParams;
+  const { month: monthParam } = await searchParams;
   const month = monthParam ? monthStart(new Date(monthParam)) : monthStart();
   const monthIso = month.toISOString();
   const prevMonthIso = shiftMonth(month, -1).toISOString();
@@ -156,11 +148,6 @@ export default async function FinancialsPage({
     trailingUtility.reduce((s, u) => s + Number(u.amount), 0) +
     trailingFixedExpenseTotal;
   const trailingNet = trailingIncome - trailingExpensesTotal;
-
-  const editingSnapshotProject = snapshotEdit ? projects.find((p) => p.id === snapshotEdit) : undefined;
-  const editingSettings = editingSnapshotProject
-    ? settingsByProject.get(editingSnapshotProject.id)
-    : undefined;
 
   return (
     <div className="space-y-8">
@@ -314,7 +301,7 @@ export default async function FinancialsPage({
                   <Td>{s?.avgLoanInterestRate ? `${s.avgLoanInterestRate}%` : "—"}</Td>
                   <Td>
                     <Link
-                      href={`/financials?month=${monthIso}&snapshotEdit=${project.id}`}
+                      href={`/financials/${project.id}/snapshot?month=${monthIso}`}
                       className="text-sm text-neutral-600 underline"
                     >
                       Edit snapshot
@@ -326,150 +313,6 @@ export default async function FinancialsPage({
           </tbody>
         </Table>
       </div>
-
-      {editingSnapshotProject && (
-        <div>
-          <h2 className="mb-1 text-sm font-semibold text-neutral-900">
-            Edit portfolio snapshot — {editingSnapshotProject.internalName}
-          </h2>
-          <Card>
-            <form
-              action={upsertFinancialSettings.bind(null, editingSnapshotProject.id)}
-              className="grid grid-cols-1 gap-4 sm:grid-cols-3"
-            >
-              <Field label="Total city assessment" htmlFor="totalCityAssessment">
-                <Input
-                  id="totalCityAssessment"
-                  name="totalCityAssessment"
-                  type="number"
-                  step="0.01"
-                  defaultValue={
-                    editingSettings?.totalCityAssessment ? String(editingSettings.totalCityAssessment) : ""
-                  }
-                />
-              </Field>
-              <Field label="Estimated market value" htmlFor="estimatedMarketValue">
-                <Input
-                  id="estimatedMarketValue"
-                  name="estimatedMarketValue"
-                  type="number"
-                  step="0.01"
-                  defaultValue={
-                    editingSettings?.estimatedMarketValue ? String(editingSettings.estimatedMarketValue) : ""
-                  }
-                />
-              </Field>
-              <Field label="Loan value" htmlFor="loanBalance" hint="Current loan balance">
-                <Input
-                  id="loanBalance"
-                  name="loanBalance"
-                  type="number"
-                  step="0.01"
-                  defaultValue={
-                    editingSettings?.loanBalance ? String(editingSettings.loanBalance) : ""
-                  }
-                />
-              </Field>
-              <Field label="Avg. loan interest rate (%)" htmlFor="avgLoanInterestRate">
-                <Input
-                  id="avgLoanInterestRate"
-                  name="avgLoanInterestRate"
-                  type="number"
-                  step="0.0001"
-                  defaultValue={
-                    editingSettings?.avgLoanInterestRate ? String(editingSettings.avgLoanInterestRate) : ""
-                  }
-                />
-              </Field>
-              <div className="flex gap-2 pt-2 sm:col-span-3">
-                <Button type="submit">Save</Button>
-                <LinkButton href={`/financials?month=${monthIso}`} variant="secondary">
-                  Cancel
-                </LinkButton>
-              </div>
-            </form>
-          </Card>
-
-          <h3 className="mb-1 mt-6 text-sm font-semibold text-neutral-900">
-            Fixed monthly expenses — {editingSnapshotProject.internalName}
-          </h3>
-          <p className="mb-3 text-sm text-neutral-500">
-            Mortgage, property tax, and insurance, set here instead of re-entered every rent cycle
-            — every month automatically uses the most recent amount below at or before it. Add a
-            new amount (with the month it starts applying) when one of these actually changes —
-            e.g. a refinance or a tax reassessment — rather than editing the old one, so past
-            months keep using the old amount.
-          </p>
-          <Card>
-            <div className="space-y-6">
-              {FIXED_EXPENSE_CATEGORIES.map((c) => {
-                const rates = (fixedRatesByProject.get(editingSnapshotProject.id) ?? [])
-                  .filter((r) => r.category === c.key)
-                  .sort((a, b) => b.effectiveFrom.getTime() - a.effectiveFrom.getTime());
-                return (
-                  <div key={c.key}>
-                    <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">
-                      {c.label}
-                    </h4>
-                    {rates.length > 0 ? (
-                      <ul className="mb-3 space-y-1 text-sm text-neutral-700">
-                        {rates.map((r) => (
-                          <li key={r.id} className="flex items-center gap-3">
-                            <span>
-                              {money(Number(r.amount))} starting {formatMonth(r.effectiveFrom)}
-                            </span>
-                            <form
-                              action={deleteFixedExpenseRate.bind(
-                                null,
-                                editingSnapshotProject.id,
-                                monthIso,
-                                r.id,
-                              )}
-                            >
-                              <button type="submit" className="text-xs text-neutral-500 underline">
-                                Remove
-                              </button>
-                            </form>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="mb-3 text-sm text-neutral-500">Not set yet — add one below.</p>
-                    )}
-                    <form
-                      action={addFixedExpenseRate.bind(null, editingSnapshotProject.id, monthIso)}
-                      className="flex flex-wrap items-end gap-3"
-                    >
-                      <input type="hidden" name="category" value={c.key} />
-                      <Field label="Amount" htmlFor={`amount-${c.key}`}>
-                        <Input
-                          id={`amount-${c.key}`}
-                          name="amount"
-                          type="number"
-                          step="0.01"
-                          min={0}
-                          required
-                        />
-                      </Field>
-                      <Field label="Starting month" htmlFor={`effectiveFrom-${c.key}`}>
-                        <Input
-                          id={`effectiveFrom-${c.key}`}
-                          name="effectiveFrom"
-                          type="month"
-                          required
-                        />
-                      </Field>
-                      <Button type="submit" variant="secondary">
-                        Add
-                      </Button>
-                    </form>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-        </div>
-      )}
     </div>
   );
 }
