@@ -1,4 +1,4 @@
-import { Card, Button, LinkButton, Field, Input } from "@/components/ui";
+import { Card, Button, LinkButton, Field, Input, SavedBadge } from "@/components/ui";
 import { getActiveConnection } from "@/lib/dropbox";
 import {
   disconnectDropbox,
@@ -11,9 +11,9 @@ import {
 export default async function DropboxSettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; message?: string }>;
+  searchParams: Promise<{ error?: string; message?: string; saved?: string }>;
 }) {
-  const { error, message } = await searchParams;
+  const { error, message, saved } = await searchParams;
   const connection = await getActiveConnection();
 
   return (
@@ -122,7 +122,10 @@ export default async function DropboxSettingsPage({
                   placeholder="/1. Pen Ventures Inc./0.0 LEASING OPERATIONS"
                 />
               </Field>
-              <Button type="submit">Save</Button>
+              <div className="flex items-center gap-3">
+                <Button type="submit">Save</Button>
+                <SavedBadge show={saved === "1"} />
+              </div>
             </form>
           </div>
         ) : (

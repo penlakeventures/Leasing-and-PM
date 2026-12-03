@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Card, Field, Input, Select, Textarea, Button, LinkButton } from "@/components/ui";
+import { Card, Field, Input, Select, Textarea, Button, LinkButton, SavedBadge } from "@/components/ui";
 import { NewTenantFields } from "@/components/new-tenant-fields";
 
 export function LeaseForm({
@@ -10,6 +10,7 @@ export function LeaseForm({
   defaultUnitId,
   renewalOf,
   error,
+  saved,
 }: {
   action: (formData: FormData) => void;
   units: { id: string; unitNumber: string; projectEntity: { internalName: string } }[];
@@ -40,6 +41,11 @@ export function LeaseForm({
   // one, and reuse their existing Dropbox folder instead of archiving it.
   renewalOf?: { leaseId: string; unitLabel: string };
   error?: string;
+  // Only passed true when editing an already-existing lease (never for a
+  // brand-new one, which lands on its own new detail page as confirmation
+  // instead) — this page looks the same before and after an edit, so it
+  // needs its own explicit signal that the save actually happened.
+  saved?: boolean;
 }) {
   const fmt = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
 
@@ -265,6 +271,7 @@ export function LeaseForm({
               <LinkButton href="/leases" variant="secondary">
                 Cancel
               </LinkButton>
+              <SavedBadge show={saved} />
             </>
           )}
         </div>

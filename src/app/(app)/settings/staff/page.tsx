@@ -17,16 +17,23 @@ import {
   Th,
   Td,
   Badge,
+  SavedBadge,
 } from "@/components/ui";
 
 export default async function StaffPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; createdEmail?: string; tempPassword?: string }>;
+  searchParams: Promise<{
+    error?: string;
+    createdEmail?: string;
+    tempPassword?: string;
+    saved?: string;
+    savedUserId?: string;
+  }>;
 }) {
   const session = await requireOwnerPage();
 
-  const { error, createdEmail, tempPassword } = await searchParams;
+  const { error, createdEmail, tempPassword, saved, savedUserId } = await searchParams;
   const users = await prisma.user.findMany({ orderBy: { createdAt: "asc" } });
   const currentUserId = session?.user?.id;
 
@@ -131,6 +138,7 @@ export default async function StaffPage({
                           <Button type="submit" variant="secondary">
                             Save
                           </Button>
+                          <SavedBadge show={saved === "1" && savedUserId === u.id} />
                         </form>
                       )}
                     </Td>

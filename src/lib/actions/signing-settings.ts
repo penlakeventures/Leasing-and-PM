@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { withSaved } from "@/lib/saved-redirect";
 
 export async function getSigningSettings() {
   return prisma.signingSettings.findUnique({ where: { id: "singleton" } });
@@ -25,5 +26,5 @@ export async function upsertSigningSettings(formData: FormData) {
     update: data,
   });
   revalidatePath("/settings/signing");
-  redirect("/settings/signing");
+  redirect(withSaved("/settings/signing"));
 }

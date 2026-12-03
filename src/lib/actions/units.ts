@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { checkRentEscalation } from "@/lib/rules";
+import { withSaved } from "@/lib/saved-redirect";
 
 // Tenancy type, Base rent and "Utilities included in rent" were dropped
 // from the Unit form (owner's call — none of the three were useful day to
@@ -76,5 +77,5 @@ export async function updateUnit(id: string, formData: FormData) {
 
   revalidatePath(`/units/${id}`);
   revalidatePath(`/projects/${data.projectEntityId}`);
-  redirect(`/units/${id}`);
+  redirect(withSaved(`/units/${id}`));
 }

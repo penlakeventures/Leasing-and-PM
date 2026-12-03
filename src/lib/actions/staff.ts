@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireOwnerAction } from "@/lib/require-owner";
+import { withSaved } from "@/lib/saved-redirect";
 
 const ROLES = ["owner", "staff"] as const;
 
@@ -115,5 +116,8 @@ export async function setStaffRole(id: string, formData: FormData) {
 
   await prisma.user.update({ where: { id }, data: { role } });
   revalidatePath("/settings/staff");
-  redirect("/settings/staff");
+  // savedUserId, not just saved=1 — every account's own role form shares
+  // this one list page, so the badge needs to land on the row that was
+  // actually saved, not every row.
+  redirect(`${withSaved("/settings/staff")}&savedUserId=${id}`);
 }

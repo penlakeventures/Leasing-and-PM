@@ -1,8 +1,13 @@
-import { Card, Field, Input, Button } from "@/components/ui";
+import { Card, Field, Input, Button, SavedBadge } from "@/components/ui";
 import { getSigningSettings, upsertSigningSettings } from "@/lib/actions/signing-settings";
 import { getSigningWebhookUrl } from "@/lib/dropbox-sign";
 
-export default async function SigningSettingsPage() {
+export default async function SigningSettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ saved?: string }>;
+}) {
+  const { saved } = await searchParams;
   const [settings, apiKeyConfigured] = await Promise.all([
     getSigningSettings(),
     Promise.resolve(Boolean(process.env.DROPBOX_SIGN_API_KEY)),
@@ -116,8 +121,9 @@ export default async function SigningSettingsPage() {
               defaultValue={settings?.leaseRenewalTemplateId ?? ""}
             />
           </Field>
-          <div className="sm:col-span-2">
+          <div className="flex items-center gap-3 sm:col-span-2">
             <Button type="submit">Save</Button>
+            <SavedBadge show={saved === "1"} />
           </div>
         </form>
       </Card>

@@ -26,10 +26,10 @@ export default async function UnitDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string }>;
 }) {
   const { id } = await params;
-  const { error } = await searchParams;
+  const { error, saved } = await searchParams;
   const session = await auth();
   const isOwner =
     (session?.user as { role?: string } | undefined)?.role === "owner";
@@ -71,6 +71,7 @@ export default async function UnitDetailPage({
         defaultValues={unit}
         error={error}
         lockCurrentRent={!isOwner}
+        saved={saved === "1"}
       />
 
       <div>

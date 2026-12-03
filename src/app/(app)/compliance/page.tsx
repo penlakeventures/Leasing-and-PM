@@ -1,10 +1,15 @@
 import { prisma } from "@/lib/prisma";
-import { Table, Th, Td, LinkButton, Badge, EmptyState, Input, Button } from "@/components/ui";
+import { Table, Th, Td, LinkButton, Badge, EmptyState, Input, Button, SavedBadge } from "@/components/ui";
 import { markSubmitted, setReportingDeadline } from "@/lib/actions/compliance";
 
 const fmtDateInput = (d: Date) => d.toISOString().slice(0, 10);
 
-export default async function CompliancePage() {
+export default async function CompliancePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ saved?: string; savedRecordId?: string }>;
+}) {
+  const { saved, savedRecordId } = await searchParams;
   const records = await prisma.complianceRecord.findMany({
     orderBy: [{ year: "desc" }],
     include: { projectEntity: true },
@@ -50,6 +55,7 @@ export default async function CompliancePage() {
                     <Button type="submit" variant="secondary">
                       Save
                     </Button>
+                    <SavedBadge show={saved === "1" && savedRecordId === r.id} />
                   </form>
                 </Td>
                 <Td>

@@ -10,6 +10,7 @@ import {
   type ResolvedSharedLink,
   type UnitFolderMatch,
 } from "@/lib/dropbox";
+import { withSaved } from "@/lib/saved-redirect";
 
 export async function disconnectDropbox() {
   await prisma.dropboxConnection.deleteMany({});
@@ -28,7 +29,7 @@ export async function updateDropboxBasePath(formData: FormData) {
   });
 
   revalidatePath("/settings/dropbox");
-  redirect("/settings/dropbox");
+  redirect(withSaved("/settings/dropbox"));
 }
 
 // One-time fixup for every lease that has a Document link on file (set

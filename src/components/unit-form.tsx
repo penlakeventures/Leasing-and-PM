@@ -1,4 +1,4 @@
-import { Card, Field, Input, Select, Button, LinkButton } from "@/components/ui";
+import { Card, Field, Input, Select, Button, LinkButton, SavedBadge } from "@/components/ui";
 
 export function UnitForm({
   action,
@@ -7,6 +7,7 @@ export function UnitForm({
   defaultProjectId,
   error,
   lockCurrentRent,
+  saved,
 }: {
   action: (formData: FormData) => void;
   projects: { id: string; internalName: string }[];
@@ -26,6 +27,7 @@ export function UnitForm({
   // created for the unit), so the field is shown but not editable here
   // rather than just left out, so staff can still see the number.
   lockCurrentRent?: boolean;
+  saved?: boolean;
 }) {
   return (
     <Card>
@@ -117,8 +119,9 @@ export function UnitForm({
             />
           </Field>
         </div>
-        <div className="flex gap-2 pt-2">
+        <div className="flex items-center gap-2 pt-2">
           <Button type="submit">Save</Button>
+          <SavedBadge show={saved} />
           <LinkButton
             href={
               defaultValues?.projectEntityId ?? defaultProjectId

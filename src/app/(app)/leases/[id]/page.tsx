@@ -15,10 +15,10 @@ export default async function LeaseDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string; savedSection?: string }>;
 }) {
   const { id } = await params;
-  const { error } = await searchParams;
+  const { error, saved, savedSection } = await searchParams;
 
   const [lease, units] = await Promise.all([
     prisma.lease.findUnique({
@@ -94,6 +94,7 @@ export default async function LeaseDetailPage({
         units={units}
         existingTenants={leaseTenants.map((t) => ({ id: t.id, name: t.name }))}
         defaultValues={lease}
+        saved={saved === "1" && savedSection === "lease"}
       />
 
       <LeaseSigningPanel
@@ -172,6 +173,7 @@ export default async function LeaseDetailPage({
         deposit={lease.securityDeposit}
         monthlyRent={Number(lease.rentAmount)}
         tenancyEndDate={lease.endDate}
+        savedSection={saved === "1" ? savedSection : undefined}
       />
 
       {canDelete && (

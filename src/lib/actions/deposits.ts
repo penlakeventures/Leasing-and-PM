@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { checkSecurityDepositAmount } from "@/lib/rules";
+import { withSaved } from "@/lib/saved-redirect";
 
 export async function upsertSecurityDeposit(
   leaseId: string,
@@ -55,7 +56,10 @@ export async function upsertSecurityDeposit(
   });
 
   revalidatePath(`/leases/${leaseId}`);
-  redirect(`/leases/${leaseId}`);
+  // savedSection, not just saved=1 — this lease page has several
+  // independent forms (lease details, deposit, deductions, return), so
+  // the badge needs to land next to the one that actually saved.
+  redirect(`${withSaved(`/leases/${leaseId}`)}&savedSection=deposit`);
 }
 
 export async function returnDeposit(leaseId: string, formData: FormData) {
@@ -71,7 +75,7 @@ export async function returnDeposit(leaseId: string, formData: FormData) {
   });
 
   revalidatePath(`/leases/${leaseId}`);
-  redirect(`/leases/${leaseId}`);
+  redirect(`${withSaved(`/leases/${leaseId}`)}&savedSection=return`);
 }
 
 export async function addDeduction(leaseId: string, formData: FormData) {

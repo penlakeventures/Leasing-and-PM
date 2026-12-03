@@ -1,4 +1,4 @@
-import { Card, Field, Input, Button, Badge } from "@/components/ui";
+import { Card, Field, Input, Button, Badge, SavedBadge } from "@/components/ui";
 import {
   upsertSecurityDeposit,
   returnDeposit,
@@ -21,11 +21,16 @@ export function DepositPanel({
   deposit,
   monthlyRent,
   tenancyEndDate,
+  savedSection,
 }: {
   leaseId: string;
   deposit: Deposit;
   monthlyRent: number;
   tenancyEndDate: Date | null;
+  // "deposit" after Record/Update deposit saves, "return" after Mark
+  // returned — undefined otherwise. Only one of this panel's forms saved
+  // at a time, so the badge needs to land next to that one specifically.
+  savedSection?: string;
 }) {
   const upsertWithId = upsertSecurityDeposit.bind(null, leaseId);
   const returnWithId = returnDeposit.bind(null, leaseId);
@@ -95,8 +100,9 @@ export function DepositPanel({
             defaultValue={deposit ? String(deposit.interestAccrued ?? "") : ""}
           />
         </Field>
-        <div className="flex items-end">
+        <div className="flex items-end gap-3">
           <Button type="submit">{deposit ? "Update deposit" : "Record deposit"}</Button>
+          <SavedBadge show={savedSection === "deposit"} />
         </div>
       </form>
 
@@ -160,6 +166,7 @@ export function DepositPanel({
             <Button type="submit" variant="secondary">
               Mark returned
             </Button>
+            <SavedBadge show={savedSection === "return"} />
           </form>
         </div>
       )}

@@ -8,6 +8,7 @@ import { prepareLeaseFolder, uploadFile } from "@/lib/dropbox";
 import { sendForSignature } from "@/lib/dropbox-sign";
 import { unitTypeFromAddress } from "@/lib/unit-type";
 import { buildLeaseRenewalMergeFields, projectLegalEntityName, splitLongDate, unitPremises } from "@/lib/lease-document";
+import { withSaved } from "@/lib/saved-redirect";
 
 function parseLeaseForm(formData: FormData) {
   const endDateRaw = formData.get("endDate") as string;
@@ -400,7 +401,10 @@ export async function updateLease(id: string, formData: FormData) {
   revalidatePath("/leases");
   revalidatePath(`/leases/${id}`);
   revalidatePath(`/units/${data.unitId}`);
-  redirect(`/leases/${id}`);
+  // savedSection, not just saved=1 — this lease page has several
+  // independent forms (lease details, deposit, deductions, return), so
+  // the badge needs to land next to the one that actually saved.
+  redirect(`${withSaved(`/leases/${id}`)}&savedSection=lease`);
 }
 
 // Quick inline edit from the Leases list grid — same field as the

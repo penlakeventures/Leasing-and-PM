@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { withSaved } from "@/lib/saved-redirect";
 
 // Snapshots current affordable-unit rents for the project — the annual
 // CMHC reporting requirement — rather than requiring hand-typed JSON.
@@ -73,5 +74,8 @@ export async function setReportingDeadline(id: string, formData: FormData) {
     data: { reportingDeadline: reportingDeadlineRaw ? new Date(reportingDeadlineRaw) : null },
   });
   revalidatePath("/compliance");
-  redirect("/compliance");
+  // savedRecordId, not just saved=1 — every record's own deadline form
+  // shares this one list page, so the badge needs to land on the row
+  // that was actually saved, not every row.
+  redirect(`${withSaved("/compliance")}&savedRecordId=${id}`);
 }
