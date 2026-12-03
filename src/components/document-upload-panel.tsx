@@ -43,6 +43,7 @@ export function DocumentUploadPanel({
           />
           <Button type="submit">Upload to Dropbox</Button>
           <SavedBadge show={uploaded} />
+          <p className="w-full text-xs text-neutral-500">Files up to 50 MB.</p>
         </form>
       ) : (
         <p className="text-xs text-neutral-500">
