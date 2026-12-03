@@ -51,11 +51,13 @@ export default async function FinancialsPage({
     expensesThisMonth,
     utilityThisMonth,
     filterFeesThisMonth,
+    depositRetentionsThisMonth,
     depositsThisMonth,
     trailingPayments,
     trailingExpenses,
     trailingUtility,
     trailingFilterFees,
+    trailingDepositRetentions,
     allSettings,
     allFixedExpenseRates,
   ] = await Promise.all([
@@ -67,6 +69,10 @@ export default async function FinancialsPage({
     prisma.monthlyExpense.findMany({ where: { month } }),
     prisma.utilityContribution.findMany({ where: { month }, include: { unit: true } }),
     prisma.filterFee.findMany({ where: { month }, include: { unit: true } }),
+    // Net amount kept from a security deposit (for damages/cleaning) and
+    // transferred to the project's operating account — real income for
+    // the month, same as Filter fees, even though it isn't rent.
+    prisma.depositRetention.findMany({ where: { month }, include: { unit: true } }),
     // "Receipt (Return) of Security Deposits" — a cash-flow line the old
     // spreadsheet tracks separately from Net income, not folded into
     // Expenses above; auto-filled the same way Income is, straight from
@@ -86,6 +92,7 @@ export default async function FinancialsPage({
     prisma.monthlyExpense.findMany({ where: { month: { gte: trailingStart, lte: month } } }),
     prisma.utilityContribution.findMany({ where: { month: { gte: trailingStart, lte: month } } }),
     prisma.filterFee.findMany({ where: { month: { gte: trailingStart, lte: month } } }),
+    prisma.depositRetention.findMany({ where: { month: { gte: trailingStart, lte: month } } }),
     prisma.financialSettings.findMany(),
     // Fetched in full, not just this month/trailing window — the most
     // recent rate *at or before* a given month is what applies, so
@@ -124,6 +131,12 @@ export default async function FinancialsPage({
     filterFeeByProject.set(key, (filterFeeByProject.get(key) ?? 0) + Number(f.amount));
   }
 
+  const depositRetainedByProject = new Map<string, number>();
+  for (const d of depositRetentionsThisMonth) {
+    const key = d.unit.projectEntityId;
+    depositRetainedByProject.set(key, (depositRetainedByProject.get(key) ?? 0) + Number(d.amount));
+  }
+
   const depositsByProject = new Map<
     string,
     { received: number; returned: number; entries: typeof depositsThisMonth }
@@ -144,6 +157,7 @@ export default async function FinancialsPage({
     const income =
       (incomeByProject.get(project.id) ?? 0) +
       (filterFeeByProject.get(project.id) ?? 0) +
+      (depositRetainedByProject.get(project.id) ?? 0) +
       Number(expenseRow?.otherIncome ?? 0);
     const fixedExpense = totalFixedExpense(fixedRatesByProject.get(project.id) ?? [], month);
     const expenses = totalExpense(expenseRow) + (utilityByProject.get(project.id) ?? 0) + fixedExpense;
@@ -164,7 +178,8 @@ export default async function FinancialsPage({
   const trailingIncome =
     trailingPayments.reduce((s, p) => s + Number(p.amountPaid ?? p.amountDue), 0) +
     trailingExpenses.reduce((s, e) => s + Number(e.otherIncome), 0) +
-    trailingFilterFees.reduce((s, f) => s + Number(f.amount), 0);
+    trailingFilterFees.reduce((s, f) => s + Number(f.amount), 0) +
+    trailingDepositRetentions.reduce((s, d) => s + Number(d.amount), 0);
   const trailingExpensesTotal =
     trailingExpenses.reduce((s, e) => s + totalExpense(e), 0) +
     trailingUtility.reduce((s, u) => s + Number(u.amount), 0) +
@@ -180,10 +195,10 @@ export default async function FinancialsPage({
           <SavedBadge show={saved === "1"} />
         </div>
         <p className="mt-1 max-w-2xl text-sm text-neutral-500">
-          Rental income and Filter fees below are pulled straight from Rent — nothing to type in
-          there. Other income (anything else that isn&apos;t rent), expenses, and Utility
-          Contribution to Town are entered once a month, per project, and Net income is computed
-          for you.
+          Rental income, Filter fees, and Security deposit retained below are pulled straight from
+          Rent — nothing to type in there. Other income (anything else that isn&apos;t rent),
+          expenses, and Utility Contribution to Town are entered once a month, per project, and Net
+          income is computed for you.
         </p>
       </div>
 
@@ -222,8 +237,9 @@ export default async function FinancialsPage({
         <div className="mb-1 flex items-baseline justify-between">
           <h2 className="text-sm font-semibold text-neutral-900">By project — {formatMonth(month)}</h2>
           <span className="text-xs text-green-700">
-            Income = Rent + Filter fees (auto-filled) + Other income. Expenses include Mortgage,
-            Property tax, and Insurance (fixed, auto-filled — set on the Portfolio snapshot).
+            Income = Rent + Filter fees + Security deposit retained (all auto-filled) + Other
+            income. Expenses include Mortgage, Property tax, and Insurance (fixed, auto-filled —
+            set on the Portfolio snapshot).
           </span>
         </div>
         <p className="mb-3 text-sm text-neutral-500">

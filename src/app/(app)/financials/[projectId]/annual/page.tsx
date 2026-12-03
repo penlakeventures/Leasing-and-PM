@@ -39,7 +39,7 @@ export default async function AnnualReportPage({
   const project = await prisma.projectEntity.findUnique({ where: { id: projectId } });
   if (!project) notFound();
 
-  const [units, payments, expenses, utilityContributions, filterFees, deposits, fixedRates] = await Promise.all([
+  const [units, payments, expenses, utilityContributions, filterFees, depositRetentions, deposits, fixedRates] = await Promise.all([
     prisma.unit.findMany({ where: { projectEntityId: projectId }, orderBy: { unitNumber: "asc" } }),
     prisma.rentPayment.findMany({
       where: {
@@ -57,6 +57,10 @@ export default async function AnnualReportPage({
       include: { unit: true },
     }),
     prisma.filterFee.findMany({
+      where: { unit: { projectEntityId: projectId }, month: { gte: fyStart, lt: fyEndExclusive } },
+      include: { unit: true },
+    }),
+    prisma.depositRetention.findMany({
       where: { unit: { projectEntityId: projectId }, month: { gte: fyStart, lt: fyEndExclusive } },
       include: { unit: true },
     }),
@@ -125,6 +129,19 @@ export default async function AnnualReportPage({
     filterFeeUnitLabel.set(f.unitId, f.unit.unitNumber);
   }
 
+  // depositRetention[unitId][monthKey] = amount — same sparse-rows idea as
+  // filterFee above; also an income stream, for the same reason (the net
+  // amount transferred to the operating account, not the tenant's cash).
+  const depositRetention = new Map<string, Map<string, number>>();
+  const depositRetentionUnitLabel = new Map<string, string>();
+  for (const d of depositRetentions) {
+    const key = monthKey(d.month);
+    const byMonth = depositRetention.get(d.unitId) ?? new Map<string, number>();
+    byMonth.set(key, Number(d.amount));
+    depositRetention.set(d.unitId, byMonth);
+    depositRetentionUnitLabel.set(d.unitId, d.unit.unitNumber);
+  }
+
   // deposits["received" | "returned"][monthKey] = amount
   const deposited = new Map<string, Map<string, number>>([
     ["received", new Map()],
@@ -146,7 +163,11 @@ export default async function AnnualReportPage({
   const totalIncomeByMonth = monthKeys.map((key) => {
     const rentTotal = units.reduce((s, u) => s + (income.get(u.id)?.get(key) ?? 0), 0);
     const filterFeeTotal = units.reduce((s, u) => s + (filterFee.get(u.id)?.get(key) ?? 0), 0);
-    return rentTotal + filterFeeTotal + (otherIncome.get(key) ?? 0);
+    const depositRetentionTotal = units.reduce(
+      (s, u) => s + (depositRetention.get(u.id)?.get(key) ?? 0),
+      0,
+    );
+    return rentTotal + filterFeeTotal + depositRetentionTotal + (otherIncome.get(key) ?? 0);
   });
   const totalExpenseByMonth = months.map((m, i) => {
     const key = monthKeys[i];
@@ -165,6 +186,7 @@ export default async function AnnualReportPage({
 
   const utilityUnitIds = [...utility.keys()];
   const filterFeeUnitIds = [...filterFee.keys()];
+  const depositRetentionUnitIds = [...depositRetention.keys()];
 
   return (
     <div className="space-y-6">
@@ -224,6 +246,24 @@ export default async function AnnualReportPage({
                     <Td className="pl-12">{filterFeeUnitLabel.get(unitId)}</Td>
                     {monthKeys.map((key) => (
                       <Td key={key}>{money(filterFee.get(unitId)?.get(key) ?? 0)}</Td>
+                    ))}
+                  </tr>
+                ))}
+              </>
+            )}
+            {depositRetentionUnitIds.length > 0 && (
+              <>
+                <tr>
+                  <Td className="pl-6 font-medium">Security deposit retained</Td>
+                  {months.map((m) => (
+                    <Td key={monthKey(m) + "depositretention"} />
+                  ))}
+                </tr>
+                {depositRetentionUnitIds.map((unitId) => (
+                  <tr key={unitId}>
+                    <Td className="pl-12">{depositRetentionUnitLabel.get(unitId)}</Td>
+                    {monthKeys.map((key) => (
+                      <Td key={key}>{money(depositRetention.get(unitId)?.get(key) ?? 0)}</Td>
                     ))}
                   </tr>
                 ))}

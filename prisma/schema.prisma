@@ -486,9 +486,12 @@ model FilterFee {
 }
 
 // A tenant not paying cash this month because part of their security
-// deposit was retained instead — for damages/cleaning, not rent itself,
-// so it's never counted as rent collected or folded into Income the way
-// Amount collected is. Tracked per unit per month, same shape as
+// deposit was retained instead (for damages/cleaning) — the net deposit
+// goes back to the tenant, and this retained amount is what actually gets
+// transferred into the project's operating account, so it counts as real
+// income for the project that month, the same as Filter fee does; it's
+// just not folded into Amount collected (which is specifically what the
+// tenant paid in cash). Tracked per unit per month, same shape as
 // FilterFee, entered right on the Rent tab alongside the rent itself.
 // Deliberately separate from SecurityDepositDeduction (the lease page's
 // own itemized-deductions-at-return list) rather than writing into it —

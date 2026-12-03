@@ -88,9 +88,11 @@ async function adjustFuturePeriodPaid(leaseId: string, period: Date, delta: numb
 // here should stick. Each row's recurring Filter fee (filterFee-
 // <paymentId>) and Security deposit retained (depositRetained-<paymentId>)
 // save in the same submit, keyed by the lease's unit + this period rather
-// than the payment itself, since neither is actually rent. Rent
-// prepayment (prepayAmount-/prepayMonth-<paymentId>) is keyed by the
-// lease instead — see RentPrepayment's own comment in schema.prisma.
+// than the payment itself — neither is "rent" in the Amount collected
+// sense, even though both still count as income (see DepositRetention's
+// own comment in schema.prisma for why that one does). Rent prepayment
+// (prepayAmount-/prepayMonth-<paymentId>) is keyed by the lease instead —
+// see RentPrepayment's own comment in schema.prisma.
 export async function recordMonthlyRent(
   projectEntityId: string,
   monthIso: string,

@@ -120,8 +120,9 @@ export default async function ProjectRentPage({
         filter fee), even if it was recorded some other way before. Every unit in this project is
         listed, even one with no active lease this period — shown with $0 due and a Vacant or
         Lease expired status instead of disappearing from the list. Security deposit retained is
-        for damages/cleaning kept from the deposit instead of collected in cash — it&apos;s never
-        counted as rent. Rent prepayment credits a different, later month automatically (pick which
+        for damages/cleaning kept from the deposit instead of collected in cash — the net amount
+        transferred to the operating account, counted as income for the month but not folded into
+        Amount collected. Rent prepayment credits a different, later month automatically (pick which
         one) — most often a tenant&apos;s last month, paid ahead of time.
       </p>
 
