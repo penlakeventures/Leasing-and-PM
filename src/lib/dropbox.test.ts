@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { matchesUnitFolder, apiArgHeader } from "./dropbox";
+import { matchesUnitFolder, apiArgHeader, isWithinBasePath } from "./dropbox";
 
 describe("matchesUnitFolder", () => {
   it("matches when the unit number leads the folder name", () => {
@@ -74,5 +74,17 @@ describe("apiArgHeader", () => {
     expect(apiArgHeader({ path: "/Signed lease - abc123.pdf", mode: "add" })).toBe(
       '{"path":"/Signed lease - abc123.pdf","mode":"add"}',
     );
+  });
+});
+
+describe("isWithinBasePath", () => {
+  it("accepts a folder inside the base path, ignoring case", () => {
+    expect(isWithinBasePath("/pen lake ventures/leases/6. killarney27/6. 2746b 23 ave sw - brendan bodner", "/Pen Lake Ventures/Leases")).toBe(true);
+  });
+
+  it("rejects the base path itself and anything outside it", () => {
+    expect(isWithinBasePath("/Pen Lake Ventures/Leases", "/Pen Lake Ventures/Leases/")).toBe(false);
+    expect(isWithinBasePath("/Personal/Taxes", "/Pen Lake Ventures/Leases")).toBe(false);
+    expect(isWithinBasePath("/Pen Lake Ventures/Leases-old/x", "/Pen Lake Ventures/Leases")).toBe(false);
   });
 });

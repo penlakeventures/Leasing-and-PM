@@ -287,6 +287,46 @@ export async function prepareLeaseFolder({
   return { path: newFolderPath, link };
 }
 
+// True if path sits inside basePath (the connection's configured root) —
+// Dropbox paths are case-insensitive, so this compares lowercased. Used to
+// keep a staff-chosen folder link inside the business's own lease folders
+// rather than anywhere in the connected account.
+export function isWithinBasePath(path: string, basePath: string): boolean {
+  const base = basePath.replace(/\/$/, "").toLowerCase();
+  return path.toLowerCase().startsWith(`${base}/`);
+}
+
+// The live (non-archived) subfolders of one project's Dropbox folder, as
+// full paths — the choices offered when staff point a lease at the folder
+// its documents actually live in, instead of the one the app created.
+export async function listProjectFolders({
+  projectDisplayOrder,
+  projectName,
+}: {
+  projectDisplayOrder: number;
+  projectName: string;
+}): Promise<{ name: string; path: string }[]> {
+  const connection = await getActiveConnection();
+  if (!connection?.basePath) {
+    throw new Error("Dropbox base folder path isn't set in Settings yet.");
+  }
+  const accessToken = await getFreshAccessToken();
+  const projectPath = `${connection.basePath.replace(/\/$/, "")}/${projectDisplayOrder}. ${projectName}`;
+  const folders = await listSubfolders(accessToken, projectPath);
+  return folders
+    .filter((f) => f.name.toLowerCase() !== "past tenants")
+    .map((f) => ({ name: f.name, path: `${projectPath}/${f.name}` }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
+
+// A shared link for one folder, reusing an existing link if there is one —
+// getOrCreateSharedLink() with its own fresh access token, for callers
+// outside this file.
+export async function getFolderSharedLink(path: string): Promise<string> {
+  const accessToken = await getFreshAccessToken();
+  return getOrCreateSharedLink(accessToken, path);
+}
+
 export type UnitFolderMatch =
   | { ok: true; path: string; link: string }
   | { ok: false; reason: string };

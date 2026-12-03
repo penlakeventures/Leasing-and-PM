@@ -21,7 +21,7 @@ export function DocumentUploadPanel({
         </div>
       ) : (
         <p className="mb-3 text-sm text-neutral-500">
-          No Dropbox folder linked yet — add a document link above once one exists.
+          No Dropbox folder linked yet — link one under Dropbox folder below.
         </p>
       )}
       {documentLink && (

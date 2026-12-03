@@ -6,8 +6,16 @@ import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { LeaseForm } from "@/components/lease-form";
 import { DepositPanel } from "@/components/deposit-panel";
 import { DocumentUploadPanel } from "@/components/document-upload-panel";
+import { LeaseFolderLinkPanel } from "@/components/lease-folder-link-panel";
 import { LeaseSigningPanel } from "@/components/lease-signing-panel";
-import { updateLease, uploadLeaseDocument, sendLeaseForSignature, deleteLease } from "@/lib/actions/leases";
+import {
+  updateLease,
+  uploadLeaseDocument,
+  sendLeaseForSignature,
+  deleteLease,
+  linkLeaseFolder,
+} from "@/lib/actions/leases";
+import { getActiveConnection, listProjectFolders, matchesUnitFolder } from "@/lib/dropbox";
 import { buildLeaseMergeFields, projectLegalEntityName, unitPremises } from "@/lib/lease-document";
 
 export default async function LeaseDetailPage({
@@ -50,6 +58,33 @@ export default async function LeaseDetailPage({
   const uploadWithId = uploadLeaseDocument.bind(null, id);
   const sendForSignatureWithId = sendLeaseForSignature.bind(null, id);
   const deleteWithId = deleteLease.bind(null, id);
+  const linkFolderWithId = linkLeaseFolder.bind(null, id);
+
+  // The project's live Dropbox folders, offered as choices for which
+  // folder this lease links to. Pre-selects the folder already linked, or
+  // else the one whose name matches this lease's unit number. A Dropbox
+  // problem here never breaks the page — the panel just says so.
+  let projectFolders: { name: string; path: string }[] | null = null;
+  let folderListError: string | null = null;
+  try {
+    const connection = await getActiveConnection();
+    if (!connection?.basePath) {
+      folderListError = "Dropbox isn't connected, or its base folder isn't set in Settings yet.";
+    } else {
+      projectFolders = await listProjectFolders({
+        projectDisplayOrder: lease.unit.projectEntity.displayOrder,
+        projectName: lease.unit.projectEntity.internalName,
+      });
+    }
+  } catch (e) {
+    console.error("[LeaseDetailPage] listProjectFolders failed:", e);
+    folderListError = "Couldn't load this project's Dropbox folders — paste a folder link below instead.";
+  }
+  const linkedFolder = projectFolders?.find(
+    (f) => f.path.toLowerCase() === lease.documentsFolderPath?.toLowerCase(),
+  );
+  const unitMatches = projectFolders?.filter((f) => matchesUnitFolder(f.name, lease.unit.unitNumber)) ?? [];
+  const defaultFolderPath = linkedFolder?.path ?? (unitMatches.length === 1 ? unitMatches[0].path : null);
 
   // A real signed lease is never deletable from here — only while it's
   // still a test send, or a prospect's unsigned lease that never went
@@ -114,6 +149,15 @@ export default async function LeaseDetailPage({
         documentLink={lease.documentLink}
         canUpload={Boolean(lease.documentsFolderPath)}
         uploadAction={uploadWithId}
+      />
+
+      <LeaseFolderLinkPanel
+        currentPath={lease.documentsFolderPath}
+        folders={projectFolders}
+        defaultPath={defaultFolderPath}
+        listError={folderListError}
+        saved={saved === "1" && savedSection === "folder"}
+        linkAction={linkFolderWithId}
       />
 
       {unitLeaseHistory.length > 1 && (
