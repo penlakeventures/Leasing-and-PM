@@ -141,28 +141,36 @@ export function LeaseForm({
                   defaultValue={fmt(defaultValues?.signedDate ?? null)}
                 />
               </Field>
-              {/* Empty on purpose — keeps First month's rent collected from
-                  sliding up next to Signed date, so it still starts its own
-                  row below. */}
-              <div aria-hidden="true" className="hidden sm:block" />
-              <Field
-                label="First month's rent collected"
-                htmlFor="firstMonthRentPrepaid"
-                hint="Optional"
-              >
-                <Input
-                  id="firstMonthRentPrepaid"
-                  name="firstMonthRentPrepaid"
-                  type="number"
-                  step="0.01"
-                  min={0}
-                  defaultValue={
-                    defaultValues?.firstMonthRentPrepaid
-                      ? String(defaultValues.firstMonthRentPrepaid)
-                      : ""
-                  }
-                />
-              </Field>
+              {/* Not asked for on a brand-new lease: it's created ahead of
+                  move-in, before any rent is normally paid. Still shown when
+                  editing an existing lease, where it can be filled in once
+                  collected (it feeds the trust ledger). */}
+              {existingTenants && (
+                <>
+                  {/* Empty on purpose — keeps First month's rent collected from
+                      sliding up next to Signed date, so it still starts its own
+                      row below. */}
+                  <div aria-hidden="true" className="hidden sm:block" />
+                  <Field
+                    label="First month's rent collected"
+                    htmlFor="firstMonthRentPrepaid"
+                    hint="Optional"
+                  >
+                    <Input
+                      id="firstMonthRentPrepaid"
+                      name="firstMonthRentPrepaid"
+                      type="number"
+                      step="0.01"
+                      min={0}
+                      defaultValue={
+                        defaultValues?.firstMonthRentPrepaid
+                          ? String(defaultValues.firstMonthRentPrepaid)
+                          : ""
+                      }
+                    />
+                  </Field>
+                </>
+              )}
               <Field
                 label="Last month's rent prepaid"
                 htmlFor="lastMonthRentPrepaid"
