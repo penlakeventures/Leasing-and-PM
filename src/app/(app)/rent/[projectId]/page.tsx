@@ -84,6 +84,18 @@ export default async function ProjectRentPage({
   });
   const filterFeeByUnit = new Map(filterFees.map((f) => [f.unitId, Number(f.amount)]));
 
+  const depositRetentions = await prisma.depositRetention.findMany({
+    where: { month, unitId: { in: units.map((u) => u.id) } },
+  });
+  const depositRetainedByUnit = new Map(depositRetentions.map((d) => [d.unitId, Number(d.amount)]));
+
+  // Keyed by lease (sourceMonth = this month) — see RentPrepayment's own
+  // comment in schema.prisma for why lease, not unit.
+  const prepayments = await prisma.rentPrepayment.findMany({
+    where: { sourceMonth: month, leaseId: { in: activeLeaseIds } },
+  });
+  const prepaymentByLeaseId = new Map(prepayments.map((p) => [p.leaseId, p]));
+
   // One row per unit, always — an active lease (with this period's
   // charge), a past lease that's lapsed without a renewal on file, or
   // (rare, since this app's unit mix never changes) a unit that's never
@@ -107,7 +119,10 @@ export default async function ProjectRentPage({
         collected. Leaving a box blank or at $0 marks that charge unpaid (or clears that unit&apos;s
         filter fee), even if it was recorded some other way before. Every unit in this project is
         listed, even one with no active lease this period — shown with $0 due and a Vacant or
-        Lease expired status instead of disappearing from the list.
+        Lease expired status instead of disappearing from the list. Security deposit retained is
+        for damages/cleaning kept from the deposit instead of collected in cash — it&apos;s never
+        counted as rent. Rent prepayment credits a different, later month automatically (pick which
+        one) — most often a tenant&apos;s last month, paid ahead of time.
       </p>
 
       <div className="flex items-center justify-between">
@@ -134,7 +149,7 @@ export default async function ProjectRentPage({
       {units.length === 0 ? (
         <EmptyState>No units on file for {project.internalName}.</EmptyState>
       ) : (
-        <Card>
+        <Card className="overflow-x-auto">
           <NoEnterSubmit>
             <form action={recordWithId}>
               <Table>
@@ -145,6 +160,8 @@ export default async function ProjectRentPage({
                     <Th>Amount due</Th>
                     <Th>Amount collected</Th>
                     <Th>Filter fee</Th>
+                    <Th>Security deposit retained</Th>
+                    <Th>Rent prepayment</Th>
                     <Th>Status</Th>
                   </tr>
                 </thead>
@@ -200,6 +217,56 @@ export default async function ProjectRentPage({
                                   : ""
                               }
                             />
+                          ) : (
+                            "—"
+                          )}
+                        </Td>
+                        <Td>
+                          {r.payment ? (
+                            <Input
+                              name={`depositRetained-${r.payment.id}`}
+                              type="number"
+                              step="0.01"
+                              min={0}
+                              placeholder="$0"
+                              defaultValue={
+                                depositRetainedByUnit.get(r.unit.id)
+                                  ? String(depositRetainedByUnit.get(r.unit.id))
+                                  : ""
+                              }
+                            />
+                          ) : (
+                            "—"
+                          )}
+                        </Td>
+                        <Td>
+                          {r.payment && r.activeLease ? (
+                            <div className="flex flex-col gap-1">
+                              <Input
+                                name={`prepayAmount-${r.payment.id}`}
+                                type="number"
+                                step="0.01"
+                                min={0}
+                                placeholder="$0"
+                                defaultValue={
+                                  prepaymentByLeaseId.get(r.activeLease.id)
+                                    ? String(prepaymentByLeaseId.get(r.activeLease.id)!.amount)
+                                    : ""
+                                }
+                              />
+                              <Input
+                                name={`prepayMonth-${r.payment.id}`}
+                                type="month"
+                                defaultValue={
+                                  prepaymentByLeaseId.get(r.activeLease.id)
+                                    ? prepaymentByLeaseId
+                                        .get(r.activeLease.id)!
+                                        .targetPeriod.toISOString()
+                                        .slice(0, 7)
+                                    : ""
+                                }
+                              />
+                            </div>
                           ) : (
                             "—"
                           )}

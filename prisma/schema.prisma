@@ -112,6 +112,7 @@ model Unit {
   rentRecommendations  RentRecommendation[]
   utilityContributions UtilityContribution[]
   filterFees           FilterFee[]
+  depositRetentions    DepositRetention[]
 
   @@index([projectEntityId])
   @@map("units")
@@ -216,6 +217,7 @@ model Lease {
   tenants         LeaseTenant[]
   securityDeposit SecurityDeposit?
   rentPayments    RentPayment[]
+  rentPrepayments RentPrepayment[]
 
   @@index([unitId])
   @@map("leases")
@@ -481,6 +483,56 @@ model FilterFee {
   @@unique([unitId, month])
   @@index([month])
   @@map("filter_fees")
+}
+
+// A tenant not paying cash this month because part of their security
+// deposit was retained instead — for damages/cleaning, not rent itself,
+// so it's never counted as rent collected or folded into Income the way
+// Amount collected is. Tracked per unit per month, same shape as
+// FilterFee, entered right on the Rent tab alongside the rent itself.
+// Deliberately separate from SecurityDepositDeduction (the lease page's
+// own itemized-deductions-at-return list) rather than writing into it —
+// that list is keyed only by description + amount, not by month, so
+// re-saving this screen with the same figure would otherwise create a
+// duplicate deduction every time instead of just updating one.
+model DepositRetention {
+  id        String   @id @default(cuid())
+  unitId    String
+  unit      Unit     @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  month     DateTime
+  amount    Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([unitId, month])
+  @@index([month])
+  @@map("deposit_retentions")
+}
+
+// A tenant paying ahead of schedule — most often their final month's
+// rent, paid in advance well before that month actually arrives — entered
+// on the Rent tab for the month the cash actually came in (sourceMonth),
+// crediting a different, later month (targetPeriod) automatically instead
+// of relying on staff to remember to mark that future month paid when it
+// comes. Keyed by lease, not unit, since it's always this specific
+// tenant's own future charge being credited, never whichever lease a unit
+// happens to have by the time targetPeriod arrives. One row per lease per
+// sourceMonth — re-saving the Rent screen updates it in place (adjusting
+// the old targetPeriod's RentPayment back down first) rather than
+// stacking up a second credit for the same entry.
+model RentPrepayment {
+  id           String   @id @default(cuid())
+  leaseId      String
+  lease        Lease    @relation(fields: [leaseId], references: [id], onDelete: Restrict)
+  sourceMonth  DateTime
+  targetPeriod DateTime
+  amount       Decimal  @db.Decimal(10, 2)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([leaseId, sourceMonth])
+  @@index([targetPeriod])
+  @@map("rent_prepayments")
 }
 
 // Mortgage, property tax, and insurance — truly fixed per project, unlike
