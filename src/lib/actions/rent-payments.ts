@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireOwnerAction } from "@/lib/require-owner";
+import { withSaved } from "@/lib/saved-redirect";
 
 export async function markRentPaid(paymentId: string) {
   await requireOwnerAction();
@@ -106,5 +107,5 @@ export async function recordMonthlyRent(
   revalidatePath("/rent");
   revalidatePath(`/rent/${projectEntityId}`);
   revalidatePath("/financials");
-  redirect(`/rent/${projectEntityId}?month=${monthIso}`);
+  redirect(withSaved(`/rent/${projectEntityId}?month=${monthIso}`));
 }

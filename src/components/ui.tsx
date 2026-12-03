@@ -170,6 +170,23 @@ export function EmptyState({ children }: { children: ReactNode }) {
   );
 }
 
+// Drop next to a Save button whose action redirects back with `saved=1`
+// in the query string (see `withSaved` in @/lib/saved-redirect) — a
+// visible confirmation for saves that otherwise leave the page looking
+// unchanged. Same "stays until the next navigation" convention as this
+// app's other query-param flash messages (e.g. Dropbox's `?message=`).
+export function SavedBadge({ show }: { show?: boolean }) {
+  if (!show) return null;
+  return (
+    <span className="inline-flex items-center gap-1 text-sm font-medium text-green-700">
+      <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+      </svg>
+      Saved
+    </span>
+  );
+}
+
 export function Badge({
   children,
   tone = "neutral",

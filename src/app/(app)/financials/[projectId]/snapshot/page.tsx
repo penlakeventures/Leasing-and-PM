@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
-import { Card, Field, Input, Button, PageHeader, LinkButton } from "@/components/ui";
+import { Card, Field, Input, Button, PageHeader, LinkButton, SavedBadge } from "@/components/ui";
 import { requireOwnerPage } from "@/lib/require-owner";
 import { FIXED_EXPENSE_CATEGORIES, monthStart, formatMonth } from "@/lib/finance";
 import {
@@ -21,12 +21,12 @@ export default async function SnapshotPage({
   searchParams,
 }: {
   params: Promise<{ projectId: string }>;
-  searchParams: Promise<{ month?: string }>;
+  searchParams: Promise<{ month?: string; saved?: string; savedCategory?: string }>;
 }) {
   await requireOwnerPage();
 
   const { projectId } = await params;
-  const { month: monthParam } = await searchParams;
+  const { month: monthParam, saved, savedCategory } = await searchParams;
   const month = monthParam ? monthStart(new Date(monthParam)) : monthStart();
   const monthIso = month.toISOString();
 
@@ -153,6 +153,7 @@ export default async function SnapshotPage({
                   <Button type="submit" variant="secondary">
                     Add
                   </Button>
+                  <SavedBadge show={saved === "1" && savedCategory === c.key} />
                 </form>
               </div>
             );

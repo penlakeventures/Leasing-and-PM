@@ -1,6 +1,18 @@
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
-import { Card, Input, Button, Table, Th, Td, Badge, PageHeader, EmptyState, LinkButton } from "@/components/ui";
+import {
+  Card,
+  Input,
+  Button,
+  Table,
+  Th,
+  Td,
+  Badge,
+  PageHeader,
+  EmptyState,
+  LinkButton,
+  SavedBadge,
+} from "@/components/ui";
 import { ensureCurrentPeriodPayments } from "@/lib/rent-reminders";
 import { recordMonthlyRent } from "@/lib/actions/rent-payments";
 import { monthStart, shiftMonth, formatMonth } from "@/lib/finance";
@@ -18,12 +30,12 @@ export default async function ProjectRentPage({
   searchParams,
 }: {
   params: Promise<{ projectId: string }>;
-  searchParams: Promise<{ month?: string }>;
+  searchParams: Promise<{ month?: string; saved?: string }>;
 }) {
   await requireOwnerPage();
 
   const { projectId } = await params;
-  const { month: monthParam } = await searchParams;
+  const { month: monthParam, saved } = await searchParams;
   const month = monthParam ? monthStart(new Date(monthParam)) : monthStart();
   const monthIso = month.toISOString();
 
@@ -145,8 +157,9 @@ export default async function ProjectRentPage({
                   ))}
                 </tbody>
               </Table>
-              <div className="mt-4">
+              <div className="mt-4 flex items-center gap-3">
                 <Button type="submit">Save rents</Button>
+                <SavedBadge show={saved === "1"} />
               </div>
             </form>
           </NoEnterSubmit>

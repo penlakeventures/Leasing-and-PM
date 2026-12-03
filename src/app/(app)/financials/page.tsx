@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { Card, Table, Th, Td, Badge } from "@/components/ui";
+import { Card, Table, Th, Td, Badge, SavedBadge } from "@/components/ui";
 import { requireOwnerPage } from "@/lib/require-owner";
 import {
   monthStart,
@@ -18,11 +18,11 @@ const money = (n: number) =>
 export default async function FinancialsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string }>;
+  searchParams: Promise<{ month?: string; saved?: string }>;
 }) {
   await requireOwnerPage();
 
-  const { month: monthParam } = await searchParams;
+  const { month: monthParam, saved } = await searchParams;
   const month = monthParam ? monthStart(new Date(monthParam)) : monthStart();
   const monthIso = month.toISOString();
   const prevMonthIso = shiftMonth(month, -1).toISOString();
@@ -177,6 +177,7 @@ export default async function FinancialsPage({
         <div className="flex items-center gap-2">
           <h1 className="text-xl font-semibold text-neutral-900">Financials</h1>
           <Badge tone="amber">Owner only</Badge>
+          <SavedBadge show={saved === "1"} />
         </div>
         <p className="mt-1 max-w-2xl text-sm text-neutral-500">
           Rental income and Filter fees below are pulled straight from Rent — nothing to type in

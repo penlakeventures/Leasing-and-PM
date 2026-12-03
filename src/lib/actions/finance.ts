@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireOwnerAction } from "@/lib/require-owner";
 import { EXPENSE_CATEGORIES, FIXED_EXPENSE_CATEGORIES, monthStart } from "@/lib/finance";
+import { withSaved } from "@/lib/saved-redirect";
 
 // One row per project per month — see MonthlyExpense's own comment in
 // schema.prisma for why this is the one thing here that's hand-entered
@@ -29,7 +30,7 @@ export async function upsertMonthlyExpense(
   });
 
   revalidatePath("/financials");
-  redirect(`/financials?month=${monthIso}`);
+  redirect(withSaved(`/financials?month=${monthIso}`));
 }
 
 // "Utility Contribution to Town" — unlike every other expense category,
@@ -66,7 +67,7 @@ export async function upsertUtilityContributions(
   );
 
   revalidatePath("/financials");
-  redirect(`/financials?month=${monthIso}`);
+  redirect(withSaved(`/financials?month=${monthIso}`));
 }
 
 export async function upsertFinancialSettings(
@@ -99,7 +100,7 @@ export async function upsertFinancialSettings(
   });
 
   revalidatePath("/financials");
-  redirect(`/financials?month=${monthIso}`);
+  redirect(withSaved(`/financials?month=${monthIso}`));
 }
 
 // Mortgage, property tax, and insurance — see FixedExpenseRate's own
@@ -130,7 +131,10 @@ export async function addFixedExpenseRate(
   });
 
   revalidatePath("/financials");
-  redirect(`/financials/${projectEntityId}/snapshot?month=${monthIso}`);
+  // savedCategory, not just saved=1 — three separate Add forms share this
+  // page, so the badge needs to land next to the one that was actually
+  // submitted, not all three.
+  redirect(`/financials/${projectEntityId}/snapshot?month=${monthIso}&saved=1&savedCategory=${category}`);
 }
 
 export async function deleteFixedExpenseRate(
