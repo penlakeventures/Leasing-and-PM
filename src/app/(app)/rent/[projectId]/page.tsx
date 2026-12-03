@@ -13,7 +13,7 @@ import {
   LinkButton,
   SavedBadge,
 } from "@/components/ui";
-import { ensureCurrentPeriodPayments } from "@/lib/rent-reminders";
+import { ensureCurrentPeriodPayments, isLeaseActiveOn } from "@/lib/rent-reminders";
 import { recordMonthlyRent } from "@/lib/actions/rent-payments";
 import { monthStart, shiftMonth, formatMonth } from "@/lib/finance";
 import { requireOwnerPage } from "@/lib/require-owner";
@@ -42,25 +42,59 @@ export default async function ProjectRentPage({
   const project = await prisma.projectEntity.findUnique({ where: { id: projectId } });
   if (!project) notFound();
 
-  // Guarantees this period's charges exist for every lease active that
-  // month, even if nobody's opened the main Rent page yet this month —
-  // noon UTC on the 1st is safely inside the target calendar month in
+  // Noon UTC on the 1st is safely inside the target calendar month in
   // every timezone, unlike the period marker itself (midnight UTC of the
   // 1st reads as the last day of the *previous* month in Mountain time).
-  await ensureCurrentPeriodPayments(new Date(month.getTime() + 12 * 60 * 60 * 1000));
+  const asOf = new Date(month.getTime() + 12 * 60 * 60 * 1000);
 
-  const payments = await prisma.rentPayment.findMany({
-    where: { period: month, lease: { unit: { projectEntityId: projectId } } },
-    orderBy: { lease: { unit: { unitNumber: "asc" } } },
-    include: {
-      lease: { include: { unit: true, tenants: { include: { tenant: true } } } },
-    },
+  // Guarantees this period's charges exist for every lease active that
+  // month, even if nobody's opened the main Rent page yet this month.
+  await ensureCurrentPeriodPayments(asOf);
+
+  const units = await prisma.unit.findMany({
+    where: { projectEntityId: projectId },
+    orderBy: { unitNumber: "asc" },
   });
+
+  // Every lease this project's units have ever had, most recent first —
+  // not just the ones active this period. A unit whose only lease has
+  // expired (and hasn't been renewed in the app) still needs its own row
+  // below, labeled "Lease expired" rather than disappearing the way it
+  // would if this only looked at active leases.
+  const leases = await prisma.lease.findMany({
+    where: { unit: { projectEntityId: projectId } },
+    orderBy: { startDate: "desc" },
+    include: { tenants: { include: { tenant: true } } },
+  });
+  const leasesByUnit = new Map<string, typeof leases>();
+  for (const l of leases) {
+    const list = leasesByUnit.get(l.unitId) ?? [];
+    list.push(l);
+    leasesByUnit.set(l.unitId, list);
+  }
+
+  const activeLeaseIds = leases.filter((l) => isLeaseActiveOn(l, asOf)).map((l) => l.id);
+  const payments = await prisma.rentPayment.findMany({
+    where: { period: month, leaseId: { in: activeLeaseIds } },
+  });
+  const paymentByLeaseId = new Map(payments.map((p) => [p.leaseId, p]));
 
   const filterFees = await prisma.filterFee.findMany({
-    where: { month, unitId: { in: payments.map((p) => p.lease.unitId) } },
+    where: { month, unitId: { in: units.map((u) => u.id) } },
   });
   const filterFeeByUnit = new Map(filterFees.map((f) => [f.unitId, Number(f.amount)]));
+
+  // One row per unit, always — an active lease (with this period's
+  // charge), a past lease that's lapsed without a renewal on file, or
+  // (rare, since this app's unit mix never changes) a unit that's never
+  // had a lease at all.
+  const rows = units.map((unit) => {
+    const unitLeases = leasesByUnit.get(unit.id) ?? [];
+    const activeLease = unitLeases.find((l) => isLeaseActiveOn(l, asOf));
+    const mostRecentLease = unitLeases[0];
+    const payment = activeLease ? paymentByLeaseId.get(activeLease.id) : undefined;
+    return { unit, activeLease, mostRecentLease, payment };
+  });
 
   const recordWithId = recordMonthlyRent.bind(null, projectId, monthIso);
 
@@ -71,7 +105,9 @@ export default async function ProjectRentPage({
         Type in what was actually collected for each unit this period, then save once. A
         recurring furnace-filter fee goes in its own Filter fee box, not folded into Amount
         collected. Leaving a box blank or at $0 marks that charge unpaid (or clears that unit&apos;s
-        filter fee), even if it was recorded some other way before.
+        filter fee), even if it was recorded some other way before. Every unit in this project is
+        listed, even one with no active lease this period — shown with $0 due and a Vacant or
+        Lease expired status instead of disappearing from the list.
       </p>
 
       <div className="flex items-center justify-between">
@@ -95,8 +131,8 @@ export default async function ProjectRentPage({
         </LinkButton>
       </div>
 
-      {payments.length === 0 ? (
-        <EmptyState>No active leases for {project.internalName} in {formatMonth(month)}.</EmptyState>
+      {units.length === 0 ? (
+        <EmptyState>No units on file for {project.internalName}.</EmptyState>
       ) : (
         <Card>
           <NoEnterSubmit>
@@ -113,48 +149,77 @@ export default async function ProjectRentPage({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
-                  {payments.map((p) => (
-                    <tr key={p.id}>
-                      <Td>
-                        <Link href={`/leases/${p.leaseId}`} className="underline">
-                          {p.lease.unit.unitNumber}
-                        </Link>
-                      </Td>
-                      <Td>{p.lease.tenants.map((t) => t.tenant.name).join(", ") || "—"}</Td>
-                      <Td>${p.amountDue.toString()}</Td>
-                      <Td>
-                        <Input
-                          name={`amount-${p.id}`}
-                          type="number"
-                          step="0.01"
-                          min={0}
-                          placeholder={`$${p.amountDue}`}
-                          defaultValue={p.amountPaid ? String(p.amountPaid) : ""}
-                        />
-                      </Td>
-                      <Td>
-                        <Input
-                          name={`filterFee-${p.id}`}
-                          type="number"
-                          step="0.01"
-                          min={0}
-                          placeholder="$50"
-                          defaultValue={
-                            filterFeeByUnit.get(p.lease.unitId)
-                              ? String(filterFeeByUnit.get(p.lease.unitId))
-                              : ""
-                          }
-                        />
-                      </Td>
-                      <Td>
-                        {p.paidDate ? (
-                          <Badge tone="green">Paid {p.paidDate.toLocaleDateString()}</Badge>
-                        ) : (
-                          <Badge tone="amber">Unpaid</Badge>
-                        )}
-                      </Td>
-                    </tr>
-                  ))}
+                  {rows.map((r) => {
+                    const lease = r.activeLease ?? r.mostRecentLease;
+                    const tenantNames = lease?.tenants.map((t) => t.tenant.name).join(", ") || "—";
+                    return (
+                      <tr key={r.unit.id}>
+                        <Td>
+                          {lease ? (
+                            <Link href={`/leases/${lease.id}`} className="underline">
+                              {r.unit.unitNumber}
+                            </Link>
+                          ) : (
+                            <Link href={`/units/${r.unit.id}`} className="underline">
+                              {r.unit.unitNumber}
+                            </Link>
+                          )}
+                        </Td>
+                        <Td>
+                          {tenantNames}
+                          {!r.activeLease && r.mostRecentLease && (
+                            <span className="text-neutral-400"> (lease expired)</span>
+                          )}
+                        </Td>
+                        <Td>{r.payment ? `$${r.payment.amountDue.toString()}` : "$0"}</Td>
+                        <Td>
+                          {r.payment ? (
+                            <Input
+                              name={`amount-${r.payment.id}`}
+                              type="number"
+                              step="0.01"
+                              min={0}
+                              placeholder={`$${r.payment.amountDue}`}
+                              defaultValue={r.payment.amountPaid ? String(r.payment.amountPaid) : ""}
+                            />
+                          ) : (
+                            "—"
+                          )}
+                        </Td>
+                        <Td>
+                          {r.payment ? (
+                            <Input
+                              name={`filterFee-${r.payment.id}`}
+                              type="number"
+                              step="0.01"
+                              min={0}
+                              placeholder="$50"
+                              defaultValue={
+                                filterFeeByUnit.get(r.unit.id)
+                                  ? String(filterFeeByUnit.get(r.unit.id))
+                                  : ""
+                              }
+                            />
+                          ) : (
+                            "—"
+                          )}
+                        </Td>
+                        <Td>
+                          {r.payment ? (
+                            r.payment.paidDate ? (
+                              <Badge tone="green">Paid {r.payment.paidDate.toLocaleDateString()}</Badge>
+                            ) : (
+                              <Badge tone="amber">Unpaid</Badge>
+                            )
+                          ) : r.mostRecentLease ? (
+                            <Badge tone="red">Lease expired</Badge>
+                          ) : (
+                            <Badge tone="neutral">Vacant</Badge>
+                          )}
+                        </Td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </Table>
               <div className="mt-4 flex items-center gap-3">

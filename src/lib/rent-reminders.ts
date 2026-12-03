@@ -19,7 +19,9 @@ function currentRentPeriod(asOf: Date = new Date()): Date {
   return new Date(Date.UTC(year, month - 1, 1));
 }
 
-function isLeaseActiveOn(
+// Exported for the Rent entry screen, which needs the same definition to
+// tell an active lease apart from one that's expired or hasn't started.
+export function isLeaseActiveOn(
   lease: { startDate: Date; endDate: Date | null; periodic: boolean },
   asOf: Date,
 ): boolean {
