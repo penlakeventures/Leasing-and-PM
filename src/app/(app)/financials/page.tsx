@@ -1,7 +1,15 @@
 import { prisma } from "@/lib/prisma";
 import { Card, Table, Th, Td, Badge } from "@/components/ui";
 import { requireOwnerPage } from "@/lib/require-owner";
-import { monthStart, shiftMonth, formatMonth, totalExpense, totalFixedExpense } from "@/lib/finance";
+import {
+  monthStart,
+  shiftMonth,
+  formatMonth,
+  totalExpense,
+  totalFixedExpense,
+  fiscalYearEndFor,
+  fiscalYearMonths,
+} from "@/lib/finance";
 import Link from "next/link";
 
 const money = (n: number) =>
@@ -20,7 +28,21 @@ export default async function FinancialsPage({
   const prevMonthIso = shiftMonth(month, -1).toISOString();
   const nextMonthIso = shiftMonth(month, 1).toISOString();
 
-  const trailingStart = shiftMonth(month, -11);
+  // Fiscal-year-to-date instead of a rolling trailing-12 — the owner
+  // doesn't want to backfill rent history from before this fiscal year
+  // (already filed), so "trailing" starts at this fiscal year's
+  // September 1st and grows month by month as the year goes on, rather
+  // than always looking back a full 12 months. Once a fiscal year has
+  // run its full course this naturally reaches 12 months on its own;
+  // it resets to a fresh year-to-date on the next September 1st rather
+  // than becoming a true rolling trailing-12 — revisit this with the
+  // owner if a rolling window is wanted once a full year of data exists.
+  const fiscalYearStart = fiscalYearMonths(fiscalYearEndFor(month))[0];
+  const trailingStart = fiscalYearStart.getTime() <= month.getTime() ? fiscalYearStart : month;
+  const trailingMonthCount =
+    (month.getUTCFullYear() - trailingStart.getUTCFullYear()) * 12 +
+    (month.getUTCMonth() - trailingStart.getUTCMonth()) +
+    1;
   const nextMonthStart = shiftMonth(month, 1);
 
   const [
@@ -133,7 +155,7 @@ export default async function FinancialsPage({
   const totalExpenses = rows.reduce((s, r) => s + r.expenses, 0);
   const totalNet = totalIncome - totalExpenses;
 
-  const trailingMonths = Array.from({ length: 12 }, (_, i) => shiftMonth(trailingStart, i));
+  const trailingMonths = Array.from({ length: trailingMonthCount }, (_, i) => shiftMonth(trailingStart, i));
   const trailingFixedExpenseTotal = projects.reduce((sum, project) => {
     const rates = fixedRatesByProject.get(project.id) ?? [];
     return sum + trailingMonths.reduce((s, m) => s + totalFixedExpense(rates, m), 0);
@@ -190,7 +212,7 @@ export default async function FinancialsPage({
         <Card className="border-t-4 border-t-brand">
           <p className="text-2xl font-semibold text-neutral-900">{money(trailingNet)}</p>
           <p className="mt-1 text-sm text-neutral-500">
-            Net income — trailing 12 mo. ending {formatMonth(month)}
+            Net income — fiscal YTD, {formatMonth(trailingStart)}–{formatMonth(month)}
           </p>
         </Card>
       </div>
