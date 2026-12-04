@@ -16,12 +16,12 @@ import { prisma } from "@/lib/prisma";
 // not "Avenue Southwest").
 const PROJECT_ADDRESSES: Record<string, string> = {
   Killarney23: "3756 23 AVE SW",
-  Glenbrook30: "3912 30th AVE SW",
-  Killarney26: "3216 26th AVE SW",
-  Killarney25: "3112 25th AVE SW",
-  Killarney27: "2740 23rd AVE SW",
-  Inglewood14: "812 14th ST SE",
-  Shaganappi31: "1732 31st ST SW",
+  Glenbrook30: "3912 30 AVE SW",
+  Killarney26: "3216 26 AVE SW",
+  Killarney25: "3112 25 AVE SW",
+  Killarney27: "2740 23 AVE SW",
+  Inglewood14: "812 14 ST SE",
+  Shaganappi31: "1732 31 ST SW",
 };
 
 export async function GET() {
