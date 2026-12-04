@@ -113,6 +113,7 @@ model Unit {
   rentRecommendations  RentRecommendation[]
   utilityContributions UtilityContribution[]
   filterFees           FilterFee[]
+  filterReplacements   FilterReplacement[]
   depositRetentions    DepositRetention[]
   unitExpenses         UnitExpense[]
   annualRents          UnitAnnualRent[]
@@ -552,6 +553,26 @@ model FilterFee {
   @@unique([unitId, month])
   @@index([month])
   @@map("filter_fees")
+}
+
+// One row per unit each time the handyman replaces its furnace filter,
+// logged in a batch when a round goes through the portfolio (see the
+// Rent tab's "Furnace filters" report). What's owed for it is tracked
+// here; what's actually been collected toward it is the existing
+// FilterFee, above — a tenant can take a few rent cycles to pay the $50
+// back, so "still owing" has to be a running balance (every replacement
+// logged so far, at this row's own amount, minus every FilterFee
+// collected to date) rather than tied to any single month.
+model FilterReplacement {
+  id        String   @id @default(cuid())
+  unitId    String
+  unit      Unit     @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  date      DateTime
+  amount    Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+
+  @@index([unitId])
+  @@map("filter_replacements")
 }
 
 // A tenant not paying cash this month because part of their security

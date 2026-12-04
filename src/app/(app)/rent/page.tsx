@@ -72,9 +72,14 @@ export default async function RentPage({
           <h1 className="text-xl font-semibold text-neutral-900">Rent</h1>
           <Badge tone="amber">Owner only</Badge>
         </div>
-        <LinkButton href="/rent/increases" variant="secondary">
-          Rent increase history
-        </LinkButton>
+        <div className="flex gap-2">
+          <LinkButton href="/rent/filters" variant="secondary">
+            Furnace filters
+          </LinkButton>
+          <LinkButton href="/rent/increases" variant="secondary">
+            Rent increase history
+          </LinkButton>
+        </div>
       </div>
 
       <div>
