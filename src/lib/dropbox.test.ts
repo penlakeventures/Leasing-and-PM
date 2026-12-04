@@ -1,5 +1,9 @@
-import { describe, it, expect } from "vitest";
-import { matchesUnitFolder, apiArgHeader } from "./dropbox";
+import { describe, it, expect, vi } from "vitest";
+
+// These are pure helpers — keep the test independent of a generated
+// Prisma client / database connection.
+vi.mock("@/lib/prisma", () => ({ prisma: {} }));
+import { matchesUnitFolder, apiArgHeader, isWithinBasePath, buildLeaseFolderName } from "./dropbox";
 
 describe("matchesUnitFolder", () => {
   it("matches when the unit number leads the folder name", () => {
@@ -74,5 +78,64 @@ describe("apiArgHeader", () => {
     expect(apiArgHeader({ path: "/Signed lease - abc123.pdf", mode: "add" })).toBe(
       '{"path":"/Signed lease - abc123.pdf","mode":"add"}',
     );
+  });
+});
+
+describe("isWithinBasePath", () => {
+  it("accepts a folder inside the base path, ignoring case", () => {
+    expect(isWithinBasePath("/pen lake ventures/leases/6. killarney27/6. 2746b 23 ave sw - brendan bodner", "/Pen Lake Ventures/Leases")).toBe(true);
+  });
+
+  it("rejects the base path itself and anything outside it", () => {
+    expect(isWithinBasePath("/Pen Lake Ventures/Leases", "/Pen Lake Ventures/Leases/")).toBe(false);
+    expect(isWithinBasePath("/Personal/Taxes", "/Pen Lake Ventures/Leases")).toBe(false);
+    expect(isWithinBasePath("/Pen Lake Ventures/Leases-old/x", "/Pen Lake Ventures/Leases")).toBe(false);
+  });
+});
+
+describe("buildLeaseFolderName", () => {
+  it("carries the outgoing tenant's list number over and uses staff's dash format", () => {
+    expect(
+      buildLeaseFolderName({
+        unitNumber: "2746B 23 AVE SW",
+        tenantNames: ["Brendan Bodner"],
+        priorFolderNames: ["6. 2746B 23 AVE SW - Lauren Monroe"],
+      }),
+    ).toBe("6. 2746B 23 AVE SW - Brendan Bodner");
+  });
+
+  it("joins multiple tenants with a comma", () => {
+    expect(
+      buildLeaseFolderName({
+        unitNumber: "2742 23 AVE SW",
+        tenantNames: ["Tino Mainzer", "Theresia Laske"],
+        priorFolderNames: ["1. 2742 23 AVE SW - Someone Else"],
+      }),
+    ).toBe("1. 2742 23 AVE SW - Tino Mainzer, Theresia Laske");
+  });
+
+  it("leaves the number off when there's no prior folder to take it from", () => {
+    expect(
+      buildLeaseFolderName({ unitNumber: "2748B 23 AVE SW", tenantNames: ["A B"], priorFolderNames: [] }),
+    ).toBe("2748B 23 AVE SW - A B");
+  });
+
+  it("leaves the number off when prior folders disagree, or have none", () => {
+    expect(
+      buildLeaseFolderName({
+        unitNumber: "2744 23 AVE SW",
+        tenantNames: ["A B"],
+        priorFolderNames: ["3. 2744 23 AVE SW - X", "9. 2744 23 AVE SW - Y"],
+      }),
+    ).toBe("2744 23 AVE SW - A B");
+    expect(
+      buildLeaseFolderName({ unitNumber: "3220B", tenantNames: ["Taylor"], priorFolderNames: ["3220B Smith"] }),
+    ).toBe("3220B - Taylor");
+  });
+
+  it("falls back to 'New tenant' with no names", () => {
+    expect(
+      buildLeaseFolderName({ unitNumber: "2744B 23 AVE SW", tenantNames: [], priorFolderNames: ["4. 2744B 23 AVE SW - Q"] }),
+    ).toBe("4. 2744B 23 AVE SW - New tenant");
   });
 });

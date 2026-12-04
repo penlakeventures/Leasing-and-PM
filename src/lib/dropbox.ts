@@ -225,6 +225,34 @@ async function getOrCreateSharedLink(accessToken: string, path: string): Promise
   throw new Error(`Failed to get a shared link for ${path}: ${create.status} ${create.error}`);
 }
 
+// Names a new tenancy's folder the way staff name them by hand:
+// "{list number}. {unit number} - {tenant names}", e.g.
+// "6. 2746B 23 AVE SW - Brendan Bodner", with multiple tenants joined by
+// ", " ("1. 2742 23 AVE SW - Tino Mainzer, Theresia Laske"). The list
+// number is the unit's position in the project's folder list, so it's
+// carried over from the outgoing tenant's folder for the same unit
+// (passed in as priorFolderNames). If there's no prior folder, or the
+// prior folders don't agree on one number, the number is left off rather
+// than guessed.
+export function buildLeaseFolderName({
+  unitNumber,
+  tenantNames,
+  priorFolderNames,
+}: {
+  unitNumber: string;
+  tenantNames: string[];
+  priorFolderNames: string[];
+}): string {
+  const numbers = new Set(
+    priorFolderNames
+      .map((name) => name.match(/^\s*(\d+)\.\s/)?.[1])
+      .filter((n): n is string => Boolean(n)),
+  );
+  const prefix = numbers.size === 1 ? `${[...numbers][0]}. ` : "";
+  const tenants = tenantNames.map((n) => n.trim()).filter(Boolean).join(", ") || "New tenant";
+  return `${prefix}${unitNumber.trim()} - ${tenants}`;
+}
+
 // The one entry point the rest of the app calls, on new-lease creation:
 // archives the previous tenant's folder for this unit (if any) into that
 // project's "Past tenants" folder, creates a fresh folder for the new
@@ -232,10 +260,9 @@ async function getOrCreateSharedLink(accessToken: string, path: string): Promise
 //
 // Assumes each project's Dropbox folder is named "{displayOrder}.
 // {internalName}" (e.g. "1. Killarney23") under the connection's
-// configured basePath, and that unit folders inside it are named
-// "{unit number}" optionally followed by a space/hyphen and the tenant's
-// name(s) (e.g. "3220B Taylor", "3218B - Kelsey Williamson") — all
-// confirmed against the owner's actual Dropbox structure.
+// configured basePath. The new folder follows staff's own naming (see
+// buildLeaseFolderName above), so it doesn't need renaming by hand —
+// renaming it would break the lease's stored documentsFolderPath.
 export async function prepareLeaseFolder({
   projectDisplayOrder,
   projectName,
@@ -280,11 +307,55 @@ export async function prepareLeaseFolder({
     );
   }
 
-  const newFolderName = `${unitNumber} ${tenantNames.join(" and ") || "New tenant"}`;
+  const newFolderName = buildLeaseFolderName({
+    unitNumber,
+    tenantNames,
+    priorFolderNames: priorTenancyFolders.map((f) => f.name),
+  });
   const newFolderPath = `${projectPath}/${newFolderName}`;
   await ensureFolderExists(accessToken, newFolderPath);
   const link = await getOrCreateSharedLink(accessToken, newFolderPath);
   return { path: newFolderPath, link };
+}
+
+// True if path sits inside basePath (the connection's configured root) —
+// Dropbox paths are case-insensitive, so this compares lowercased. Used to
+// keep a staff-chosen folder link inside the business's own lease folders
+// rather than anywhere in the connected account.
+export function isWithinBasePath(path: string, basePath: string): boolean {
+  const base = basePath.replace(/\/$/, "").toLowerCase();
+  return path.toLowerCase().startsWith(`${base}/`);
+}
+
+// The live (non-archived) subfolders of one project's Dropbox folder, as
+// full paths — the choices offered when staff point a lease at the folder
+// its documents actually live in, instead of the one the app created.
+export async function listProjectFolders({
+  projectDisplayOrder,
+  projectName,
+}: {
+  projectDisplayOrder: number;
+  projectName: string;
+}): Promise<{ name: string; path: string }[]> {
+  const connection = await getActiveConnection();
+  if (!connection?.basePath) {
+    throw new Error("Dropbox base folder path isn't set in Settings yet.");
+  }
+  const accessToken = await getFreshAccessToken();
+  const projectPath = `${connection.basePath.replace(/\/$/, "")}/${projectDisplayOrder}. ${projectName}`;
+  const folders = await listSubfolders(accessToken, projectPath);
+  return folders
+    .filter((f) => f.name.toLowerCase() !== "past tenants")
+    .map((f) => ({ name: f.name, path: `${projectPath}/${f.name}` }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
+
+// A shared link for one folder, reusing an existing link if there is one —
+// getOrCreateSharedLink() with its own fresh access token, for callers
+// outside this file.
+export async function getFolderSharedLink(path: string): Promise<string> {
+  const accessToken = await getFreshAccessToken();
+  return getOrCreateSharedLink(accessToken, path);
 }
 
 export type UnitFolderMatch =

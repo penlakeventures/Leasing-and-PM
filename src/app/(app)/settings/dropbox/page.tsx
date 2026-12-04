@@ -36,7 +36,7 @@ export default async function DropboxSettingsPage({
                 Connected as{" "}
                 <span className="font-medium">{connection.accountEmail}</span>.
                 When a new lease is created, the app creates a
-                &quot;unit # + tenant name&quot; Dropbox folder for it
+                Dropbox folder for it, named the way staff name them (e.g. &quot;6. 2746B 23 AVE SW - Tenant Name&quot;, reusing the outgoing tenant&apos;s folder number)
                 (archiving the previous tenant&apos;s folder into that
                 project&apos;s Past tenants folder first, if one exists) and
                 fills in the lease&apos;s Document link automatically.

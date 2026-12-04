@@ -8,7 +8,7 @@ const RENT_TIMEZONE = "America/Edmonton";
 // of that date — a calendar-month key more than a precise instant, so the
 // few hours' difference between that and true Mountain midnight doesn't
 // matter for a reminder window measured in days.
-function currentRentPeriod(asOf: Date = new Date()): Date {
+export function currentRentPeriod(asOf: Date = new Date()): Date {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: RENT_TIMEZONE,
     year: "numeric",
@@ -32,11 +32,23 @@ export function isLeaseActiveOn(
 // doesn't already have one — safe to call repeatedly (a lease that
 // already has this period's row is left untouched, amountDue included,
 // so a later rent change doesn't silently rewrite an already-created
-// charge).
-export async function ensureCurrentPeriodPayments(asOf: Date = new Date()): Promise<number> {
+// charge). Never creates a charge for a month that hasn't started yet:
+// paging ahead on a project's Rent screen used to create next month's
+// charges for every lease in the portfolio, which then showed up as
+// unpaid rent. Pass projectEntityId to limit it to one project's leases
+// (the per-project Rent screen); the main Rent page and the daily cron
+// leave it off to cover everything.
+export async function ensureCurrentPeriodPayments(
+  asOf: Date = new Date(),
+  projectEntityId?: string,
+): Promise<number> {
   const period = currentRentPeriod(asOf);
+  if (period.getTime() > currentRentPeriod().getTime()) return 0;
   const leases = await prisma.lease.findMany({
-    where: { startDate: { lte: asOf } },
+    where: {
+      startDate: { lte: asOf },
+      ...(projectEntityId ? { unit: { projectEntityId } } : {}),
+    },
   });
   const active = leases.filter((l) => isLeaseActiveOn(l, asOf));
 
@@ -52,4 +64,20 @@ export async function ensureCurrentPeriodPayments(asOf: Date = new Date()): Prom
     created++;
   }
   return created;
+}
+
+// Clears out charges for months that haven't started yet and have nothing
+// recorded against them — left behind by the old behaviour above (paging
+// ahead created them), or by a prepayment later reduced back to zero.
+// A future month's charge that carries a prepayment (amountPaid set) is
+// real and kept. Safe to run on every load.
+export async function removeEmptyFutureCharges(): Promise<number> {
+  const result = await prisma.rentPayment.deleteMany({
+    where: {
+      period: { gt: currentRentPeriod() },
+      paidDate: null,
+      amountPaid: null,
+    },
+  });
+  return result.count;
 }

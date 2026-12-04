@@ -17,7 +17,13 @@ export default async function LeasesPage({
       // Past leases pile up forever (each unit keeps its full history) —
       // default to what's actually live today; "Show all" opts back into
       // the full record.
-      where: showAll ? undefined : { OR: [{ endDate: null }, { endDate: { gt: now } }] },
+      // A periodic (month-to-month) lease stays live after its original
+      // end date — same rule as isLeaseActiveOn() on the Rent screens —
+      // so it counts as active here too, not just leases with no end date
+      // or one still ahead.
+      where: showAll
+        ? undefined
+        : { OR: [{ periodic: true }, { endDate: null }, { endDate: { gt: now } }] },
       // Same project order as the Projects/Units pages, then unit number
       // within a project, then most-recent-first for a unit's own lease
       // history (multiple leases per unit over time).
@@ -44,7 +50,8 @@ export default async function LeasesPage({
     }),
   ]);
 
-  const isActive = (endDate: Date | null) => !endDate || endDate > now;
+  const isActive = (l: { endDate: Date | null; periodic: boolean }) =>
+    l.periodic || !l.endDate || l.endDate > now;
 
   return (
     <div>
@@ -92,7 +99,7 @@ export default async function LeasesPage({
               <Td>${l.rentAmount.toString()}</Td>
               <Td>{l.startDate.toLocaleDateString()}</Td>
               <Td>
-                {!isActive(l.endDate) ? (
+                {!isActive(l) ? (
                   <Badge tone="neutral">Ended</Badge>
                 ) : l.signedDate ? (
                   <Badge tone="green">Active</Badge>

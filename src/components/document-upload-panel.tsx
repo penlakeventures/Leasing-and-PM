@@ -1,4 +1,4 @@
-import { Card, Button } from "@/components/ui";
+import { Card, Button, SavedBadge } from "@/components/ui";
 import { LeaseDocumentsFull } from "@/components/lease-documents";
 
 export function DocumentUploadPanel({
@@ -6,11 +6,13 @@ export function DocumentUploadPanel({
   documentLink,
   canUpload,
   uploadAction,
+  uploaded,
 }: {
   leaseId: string;
   documentLink: string | null;
   canUpload: boolean;
   uploadAction: (formData: FormData) => Promise<void>;
+  uploaded?: boolean;
 }) {
   return (
     <Card>
@@ -21,7 +23,7 @@ export function DocumentUploadPanel({
         </div>
       ) : (
         <p className="mb-3 text-sm text-neutral-500">
-          No Dropbox folder linked yet — add a document link above once one exists.
+          No Dropbox folder linked yet — link one under Dropbox folder below.
         </p>
       )}
       {documentLink && (
@@ -39,9 +41,9 @@ export function DocumentUploadPanel({
             required
             className="block text-sm text-neutral-700 file:mr-3 file:rounded-md file:border-0 file:bg-neutral-900 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-white hover:file:bg-neutral-800"
           />
-          <Button type="submit" variant="secondary">
-            Upload to Dropbox
-          </Button>
+          <Button type="submit">Upload to Dropbox</Button>
+          <SavedBadge show={uploaded} />
+          <p className="w-full text-xs text-neutral-500">Files up to 50 MB.</p>
         </form>
       ) : (
         <p className="text-xs text-neutral-500">

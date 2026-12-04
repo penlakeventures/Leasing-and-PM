@@ -4,7 +4,14 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { checkRentEscalation, checkRentIncreaseFrequency, pickActiveLease } from "@/lib/rules";
-import { prepareLeaseFolder, uploadFile } from "@/lib/dropbox";
+import {
+  prepareLeaseFolder,
+  uploadFile,
+  getActiveConnection,
+  getFolderSharedLink,
+  isWithinBasePath,
+  resolveSharedLinkPaths,
+} from "@/lib/dropbox";
 import { sendForSignature } from "@/lib/dropbox-sign";
 import { unitTypeFromAddress } from "@/lib/unit-type";
 import { buildLeaseRenewalMergeFields, projectLegalEntityName, splitLongDate, unitPremises } from "@/lib/lease-document";
@@ -457,7 +464,68 @@ export async function uploadLeaseDocument(leaseId: string, formData: FormData) {
   }
 
   revalidatePath(`/leases/${leaseId}`);
-  redirect(`/leases/${leaseId}`);
+  redirect(`${withSaved(`/leases/${leaseId}`)}&savedSection=upload`);
+}
+
+// Points this lease at a different Dropbox folder — e.g. the folder staff
+// already set up and filed the signed documents in, when the app's own
+// auto-created folder for the lease isn't the one actually in use. Takes
+// either a folder picked from the project's live folders, or a pasted
+// Dropbox shared link to any folder under the connection's base path.
+// Only changes what this lease links to: nothing in Dropbox is created,
+// moved or deleted.
+export async function linkLeaseFolder(leaseId: string, formData: FormData) {
+  const lease = await prisma.lease.findUnique({ where: { id: leaseId } });
+  if (!lease) redirect("/leases");
+
+  const pickedPath = (formData.get("folderPath") as string)?.trim() || "";
+  const sharedLinkUrl = (formData.get("sharedLinkUrl") as string)?.trim() || "";
+  if (!pickedPath && !sharedLinkUrl) {
+    redirect(`/leases/${leaseId}?error=${encodeURIComponent("Pick a folder or paste a Dropbox folder link first.")}`);
+  }
+
+  // redirect() works by throwing internally, so every outcome is decided
+  // inside the try and acted on after it — same pattern as
+  // resolveSharedLink() in actions/dropbox.ts.
+  let folderPath = "";
+  let link = "";
+  let error: string | null = null;
+  try {
+    const connection = await getActiveConnection();
+    if (!connection?.basePath) {
+      error = "Dropbox isn't connected, or its base folder isn't set in Settings yet.";
+    } else {
+      if (sharedLinkUrl) {
+        const resolved = (await resolveSharedLinkPaths([sharedLinkUrl])).get(sharedLinkUrl);
+        if (!resolved || !resolved.ok) {
+          error = `Couldn't read that Dropbox link${resolved && !resolved.ok ? `: ${resolved.error}` : "."}`;
+        } else if (!resolved.isFolder) {
+          error = "That link points to a single file — link the folder that holds the lease documents instead.";
+        } else {
+          folderPath = resolved.path;
+        }
+      } else {
+        folderPath = pickedPath;
+      }
+      if (!error && !isWithinBasePath(folderPath, connection.basePath)) {
+        error = `That folder isn't inside the lease folders (${connection.basePath}).`;
+      }
+      if (!error) link = await getFolderSharedLink(folderPath);
+    }
+  } catch (e) {
+    console.error("[linkLeaseFolder] failed:", e);
+    error = `Couldn't link that folder: ${e instanceof Error ? e.message : String(e)}`;
+  }
+  if (error) redirect(`/leases/${leaseId}?error=${encodeURIComponent(error)}`);
+
+  await prisma.lease.update({
+    where: { id: leaseId },
+    data: { documentsFolderPath: folderPath, documentLink: link },
+  });
+
+  revalidatePath("/leases");
+  revalidatePath(`/leases/${leaseId}`);
+  redirect(`${withSaved(`/leases/${leaseId}`)}&savedSection=folder`);
 }
 
 // Sends this lease, the Smoking/Cannabis Addendum, and the Additional
