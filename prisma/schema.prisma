@@ -113,6 +113,7 @@ model Unit {
   utilityContributions UtilityContribution[]
   filterFees           FilterFee[]
   depositRetentions    DepositRetention[]
+  unitExpenses         UnitExpense[]
 
   @@index([projectEntityId])
   @@map("units")
@@ -463,6 +464,29 @@ model UtilityContribution {
   @@unique([unitId, month])
   @@index([month])
   @@map("utility_contributions")
+}
+
+// Variable, non-fixed expenses entered per unit per month, same shape as
+// UtilityContribution but for the categories added alongside it on the
+// Financials "Expenses" detail page — one model with a category field
+// instead of a separate table per category, since the set of these is
+// expected to grow. See UNIT_EXPENSE_CATEGORIES in lib/finance.ts for the
+// current categories (landscape maintenance/snow removal, waste removal,
+// common area utilities). Summed into that project's total expenses for
+// the month, same as UtilityContribution.
+model UnitExpense {
+  id        String   @id @default(cuid())
+  unitId    String
+  unit      Unit     @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  category  String
+  month     DateTime
+  amount    Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([unitId, month, category])
+  @@index([month])
+  @@map("unit_expenses")
 }
 
 // The recurring $50-ish furnace-filter-replacement fee some tenants add

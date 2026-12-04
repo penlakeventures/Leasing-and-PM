@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireOwnerAction } from "@/lib/require-owner";
-import { EXPENSE_CATEGORIES, FIXED_EXPENSE_CATEGORIES, monthStart } from "@/lib/finance";
+import { EXPENSE_CATEGORIES, FIXED_EXPENSE_CATEGORIES, UNIT_EXPENSE_CATEGORIES, monthStart } from "@/lib/finance";
 import { withSaved } from "@/lib/saved-redirect";
 
 // One row per project per month — see MonthlyExpense's own comment in
@@ -33,14 +33,16 @@ export async function upsertMonthlyExpense(
   redirect(withSaved(`/financials?month=${monthIso}`));
 }
 
-// "Utility Contribution to Town" — unlike every other expense category,
-// this one varies per unit (only some tenants' utility costs get billed
-// back), so it's one row per unit per month rather than one number per
-// project. The edit form submits one input per unit in the project
-// (name="unit-<unitId>"); a blank or zero input clears any existing row
-// for that unit/month instead of storing a 0, so a unit that never has a
-// contribution doesn't accumulate empty rows forever.
-export async function upsertUtilityContributions(
+// Every variable, per-unit expense on the Financials "Expenses" detail
+// page's unit table — Utility Contribution to Town (name="utility-
+// <unitId>") plus each of UNIT_EXPENSE_CATEGORIES (name="<key>-<unitId>")
+// — saved together in one submit, same one-button pattern as the Rent
+// tab. Unlike every project-wide MonthlyExpense category, these vary per
+// unit, so it's one row per unit per month rather than one number per
+// project. A blank or zero input clears any existing row for that
+// unit/month/category instead of storing a 0, so a unit that never has
+// one doesn't accumulate empty rows forever.
+export async function upsertUnitVariableExpenses(
   projectEntityId: string,
   monthIso: string,
   formData: FormData,
@@ -52,7 +54,7 @@ export async function upsertUtilityContributions(
 
   await Promise.all(
     units.map(async ({ id: unitId }) => {
-      const raw = formData.get(`unit-${unitId}`) as string | null;
+      const raw = formData.get(`utility-${unitId}`) as string | null;
       const amount = raw?.trim() ? Number(raw) : 0;
       if (amount > 0) {
         await prisma.utilityContribution.upsert({
@@ -63,6 +65,22 @@ export async function upsertUtilityContributions(
       } else {
         await prisma.utilityContribution.deleteMany({ where: { unitId, month } });
       }
+
+      await Promise.all(
+        UNIT_EXPENSE_CATEGORIES.map(async (c) => {
+          const catRaw = formData.get(`${c.key}-${unitId}`) as string | null;
+          const catAmount = catRaw?.trim() ? Number(catRaw) : 0;
+          if (catAmount > 0) {
+            await prisma.unitExpense.upsert({
+              where: { unitId_month_category: { unitId, month, category: c.key } },
+              create: { unitId, month, category: c.key, amount: catAmount },
+              update: { amount: catAmount },
+            });
+          } else {
+            await prisma.unitExpense.deleteMany({ where: { unitId, month, category: c.key } });
+          }
+        }),
+      );
     }),
   );
 

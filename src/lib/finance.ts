@@ -99,3 +99,15 @@ export function fixedExpenseAmount(
 export function totalFixedExpense(rates: FixedRateLike[], month: Date): number {
   return FIXED_EXPENSE_CATEGORIES.reduce((sum, c) => sum + fixedExpenseAmount(rates, c.key, month), 0);
 }
+
+// Variable expenses entered per unit per month on the Financials
+// "Expenses" detail page, alongside Utility Contribution to Town — see
+// UnitExpense's own comment in schema.prisma for why these share one
+// category-keyed model instead of a dedicated table each.
+export const UNIT_EXPENSE_CATEGORIES = [
+  { key: "landscapeSnowRemoval", label: "Landscape maintenance / Snow removal" },
+  { key: "wasteRemoval", label: "Waste removal" },
+  { key: "commonAreaUtilities", label: "Common area utilities" },
+] as const;
+
+export type UnitExpenseCategoryKey = (typeof UNIT_EXPENSE_CATEGORIES)[number]["key"];

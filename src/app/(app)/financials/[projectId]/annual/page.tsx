@@ -7,6 +7,7 @@ import {
   EXPENSE_CATEGORIES,
   EXPENSE_GROUPS,
   FIXED_EXPENSE_CATEGORIES,
+  UNIT_EXPENSE_CATEGORIES,
   fixedExpenseAmount,
   fiscalYearEndFor,
   fiscalYearMonths,
@@ -39,7 +40,17 @@ export default async function AnnualReportPage({
   const project = await prisma.projectEntity.findUnique({ where: { id: projectId } });
   if (!project) notFound();
 
-  const [units, payments, expenses, utilityContributions, filterFees, depositRetentions, deposits, fixedRates] = await Promise.all([
+  const [
+    units,
+    payments,
+    expenses,
+    utilityContributions,
+    unitExpenses,
+    filterFees,
+    depositRetentions,
+    deposits,
+    fixedRates,
+  ] = await Promise.all([
     prisma.unit.findMany({ where: { projectEntityId: projectId }, orderBy: { unitNumber: "asc" } }),
     prisma.rentPayment.findMany({
       where: {
@@ -53,6 +64,10 @@ export default async function AnnualReportPage({
       where: { projectEntityId: projectId, month: { gte: fyStart, lt: fyEndExclusive } },
     }),
     prisma.utilityContribution.findMany({
+      where: { unit: { projectEntityId: projectId }, month: { gte: fyStart, lt: fyEndExclusive } },
+      include: { unit: true },
+    }),
+    prisma.unitExpense.findMany({
       where: { unit: { projectEntityId: projectId }, month: { gte: fyStart, lt: fyEndExclusive } },
       include: { unit: true },
     }),
@@ -117,6 +132,20 @@ export default async function AnnualReportPage({
     utilityUnitLabel.set(u.unitId, u.unit.unitNumber);
   }
 
+  // unitExpense[categoryKey][unitId][monthKey] = amount — same sparse-rows
+  // idea as utility above, one sub-map per UNIT_EXPENSE_CATEGORIES entry.
+  const unitExpenseByCategory = new Map<string, Map<string, Map<string, number>>>();
+  const unitExpenseUnitLabel = new Map<string, string>();
+  for (const e of unitExpenses) {
+    const key = monthKey(e.month);
+    const byUnit = unitExpenseByCategory.get(e.category) ?? new Map<string, Map<string, number>>();
+    const byMonth = byUnit.get(e.unitId) ?? new Map<string, number>();
+    byMonth.set(key, Number(e.amount));
+    byUnit.set(e.unitId, byMonth);
+    unitExpenseByCategory.set(e.category, byUnit);
+    unitExpenseUnitLabel.set(e.unitId, e.unit.unitNumber);
+  }
+
   // filterFee[unitId][monthKey] = amount — same sparse-rows idea as
   // utility above, but this one's an income stream, not an expense.
   const filterFee = new Map<string, Map<string, number>>();
@@ -173,11 +202,16 @@ export default async function AnnualReportPage({
     const key = monthKeys[i];
     const categoryTotal = EXPENSE_CATEGORIES.reduce((s, c) => s + (expense.get(c.key)?.get(key) ?? 0), 0);
     const utilityTotal = units.reduce((s, u) => s + (utility.get(u.id)?.get(key) ?? 0), 0);
+    const unitExpenseTotal = UNIT_EXPENSE_CATEGORIES.reduce((sum, c) => {
+      const byUnit = unitExpenseByCategory.get(c.key);
+      if (!byUnit) return sum;
+      return sum + units.reduce((s, u) => s + (byUnit.get(u.id)?.get(key) ?? 0), 0);
+    }, 0);
     const fixedTotal = FIXED_EXPENSE_CATEGORIES.reduce(
       (s, c) => s + fixedExpenseAmount(fixedRates, c.key, m),
       0,
     );
-    return categoryTotal + utilityTotal + fixedTotal;
+    return categoryTotal + utilityTotal + unitExpenseTotal + fixedTotal;
   });
   const netByMonth = monthKeys.map((_, i) => totalIncomeByMonth[i] - totalExpenseByMonth[i]);
 
@@ -328,6 +362,30 @@ export default async function AnnualReportPage({
                 ))}
               </>
             )}
+
+            {UNIT_EXPENSE_CATEGORIES.map((c) => {
+              const byUnit = unitExpenseByCategory.get(c.key);
+              const unitIds = byUnit ? [...byUnit.keys()] : [];
+              if (unitIds.length === 0) return null;
+              return (
+                <Fragment key={c.key}>
+                  <tr>
+                    <Td className="pt-4 font-medium">{c.label}</Td>
+                    {months.map((m) => (
+                      <Td key={monthKey(m) + c.key} />
+                    ))}
+                  </tr>
+                  {unitIds.map((unitId) => (
+                    <tr key={unitId}>
+                      <Td className="pl-6">{unitExpenseUnitLabel.get(unitId)}</Td>
+                      {monthKeys.map((key) => (
+                        <Td key={key}>{money(byUnit!.get(unitId)?.get(key) ?? 0)}</Td>
+                      ))}
+                    </tr>
+                  ))}
+                </Fragment>
+              );
+            })}
 
             <tr className="border-t border-neutral-200 font-medium">
               <Td>Total expenses</Td>
