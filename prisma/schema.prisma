@@ -115,6 +115,7 @@ model Unit {
   filterFees           FilterFee[]
   depositRetentions    DepositRetention[]
   unitExpenses         UnitExpense[]
+  annualRents          UnitAnnualRent[]
 
   @@index([projectEntityId])
   @@map("units")
@@ -355,6 +356,28 @@ model CpiRate {
   ratePercent Decimal @db.Decimal(5, 3)
 
   @@map("cpi_rates")
+}
+
+// The rent in effect for one unit in one calendar year — entered by hand,
+// same as the old spreadsheet's per-year columns, for the annual
+// rent-increase history lenders require (see the Rent tab's "Rent
+// increase history" report). Deliberately not derived from RentPayment
+// history: that's only ever as complete as the months someone's actually
+// visited the Rent tab for, so a single number entered once per unit per
+// year is the more reliable source for a report that needs every year,
+// not just the ones the app happened to be used in.
+model UnitAnnualRent {
+  id        String   @id @default(cuid())
+  unitId    String
+  unit      Unit     @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  year      Int
+  amount    Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([unitId, year])
+  @@index([year])
+  @@map("unit_annual_rents")
 }
 
 // One connected Dropbox account used for automatic lease-document filing —

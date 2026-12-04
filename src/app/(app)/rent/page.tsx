@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { Card, Table, Th, Td, Badge, EmptyState } from "@/components/ui";
+import { Card, Table, Th, Td, Badge, EmptyState, LinkButton } from "@/components/ui";
 import { markRentPaid, markRentUnpaid, markAllRentPaidForPeriod } from "@/lib/actions/rent-payments";
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { ensureCurrentPeriodPayments, removeEmptyFutureCharges } from "@/lib/rent-reminders";
@@ -67,9 +67,14 @@ export default async function RentPage({
 
   return (
     <div className="space-y-8">
-      <div className="flex items-center gap-2">
-        <h1 className="text-xl font-semibold text-neutral-900">Rent</h1>
-        <Badge tone="amber">Owner only</Badge>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <h1 className="text-xl font-semibold text-neutral-900">Rent</h1>
+          <Badge tone="amber">Owner only</Badge>
+        </div>
+        <LinkButton href="/rent/increases" variant="secondary">
+          Rent increase history
+        </LinkButton>
       </div>
 
       <div>
