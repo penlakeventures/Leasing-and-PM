@@ -18,7 +18,6 @@ export default async function ProjectsPage() {
         <thead>
           <tr>
             <Th>Internal name</Th>
-            <Th>Website code</Th>
             <Th>Neighbourhood</Th>
             <Th>Project address</Th>
             <Th>Occupancy</Th>
@@ -36,7 +35,6 @@ export default async function ProjectsPage() {
                   {p.internalName}
                 </Link>
               </Td>
-              <Td>{p.websiteCode}</Td>
               <Td>{p.neighbourhood}</Td>
               <Td>{p.address}</Td>
               <Td>{p.occupancyDate.toLocaleDateString()}</Td>
