@@ -72,22 +72,36 @@ export default async function RentPage({
         <Badge tone="amber">Owner only</Badge>
       </div>
 
-      <Card>
+      <div>
         <p className="mb-3 text-sm font-medium text-neutral-700">
           Record this month&apos;s rent, by project — {formatMonth(monthStart())}
         </p>
-        <div className="flex flex-wrap gap-x-6 gap-y-2">
-          {projects.map((p) => (
-            <Link
-              key={p.id}
-              href={`/rent/${p.id}?month=${currentPeriodIso}`}
-              className="text-sm underline"
-            >
-              {p.internalName}
-            </Link>
-          ))}
-        </div>
-      </Card>
+        <Table>
+          <thead>
+            <tr>
+              <Th>Project</Th>
+              <Th>Neighbourhood</Th>
+              <Th>Project address</Th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-neutral-100">
+            {projects.map((p) => (
+              <tr key={p.id} className="hover:bg-neutral-50">
+                <Td>
+                  <Link
+                    href={`/rent/${p.id}?month=${currentPeriodIso}`}
+                    className="font-medium text-neutral-900 underline"
+                  >
+                    {p.internalName}
+                  </Link>
+                </Td>
+                <Td>{p.neighbourhood}</Td>
+                <Td>{p.address}</Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Card>
