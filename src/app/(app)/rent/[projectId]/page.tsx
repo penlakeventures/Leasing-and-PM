@@ -13,7 +13,7 @@ import {
   LinkButton,
   SavedBadge,
 } from "@/components/ui";
-import { ensureCurrentPeriodPayments, isLeaseActiveOn } from "@/lib/rent-reminders";
+import { ensureCurrentPeriodPayments, isLeaseActiveOn, currentRentPeriod } from "@/lib/rent-reminders";
 import { recordMonthlyRent } from "@/lib/actions/rent-payments";
 import { monthStart, shiftMonth, formatMonth } from "@/lib/finance";
 import { requireOwnerPage } from "@/lib/require-owner";
@@ -47,9 +47,15 @@ export default async function ProjectRentPage({
   // 1st reads as the last day of the *previous* month in Mountain time).
   const asOf = new Date(month.getTime() + 12 * 60 * 60 * 1000);
 
-  // Guarantees this period's charges exist for every lease active that
-  // month, even if nobody's opened the main Rent page yet this month.
-  await ensureCurrentPeriodPayments(asOf);
+  // A month that hasn't started yet can be looked at (e.g. to see a
+  // prepayment credited to it) but not recorded: no charges are created
+  // for it, and the form is read-only.
+  const isFutureMonth = month.getTime() > currentRentPeriod().getTime();
+
+  // Guarantees this period's charges exist for every lease in this
+  // project active that month, even if nobody's opened the main Rent page
+  // yet this month. Does nothing for a future month (see above).
+  await ensureCurrentPeriodPayments(asOf, projectId);
 
   const units = await prisma.unit.findMany({
     where: { projectEntityId: projectId },
@@ -147,12 +153,20 @@ export default async function ProjectRentPage({
         </LinkButton>
       </div>
 
+      {isFutureMonth && (
+        <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          {formatMonth(month)} hasn&apos;t started yet, so its rent can&apos;t be recorded here until
+          it does. Any prepayment already credited to this month is shown below.
+        </p>
+      )}
+
       {units.length === 0 ? (
         <EmptyState>No units on file for {project.internalName}.</EmptyState>
       ) : (
         <Card className="overflow-x-auto">
           <NoEnterSubmit>
             <form action={recordWithId}>
+              <fieldset disabled={isFutureMonth} className="min-w-0">
               <Table>
                 <thead>
                   <tr>
@@ -279,6 +293,8 @@ export default async function ProjectRentPage({
                             ) : (
                               <Badge tone="amber">Unpaid</Badge>
                             )
+                          ) : isFutureMonth && r.activeLease ? (
+                            <Badge tone="neutral">Not due yet</Badge>
                           ) : r.mostRecentLease ? (
                             <Badge tone="red">Lease expired</Badge>
                           ) : (
@@ -290,10 +306,13 @@ export default async function ProjectRentPage({
                   })}
                 </tbody>
               </Table>
-              <div className="mt-4 flex items-center gap-3">
-                <Button type="submit">Save rents</Button>
-                <SavedBadge show={saved === "1"} />
-              </div>
+              </fieldset>
+              {!isFutureMonth && (
+                <div className="mt-4 flex items-center gap-3">
+                  <Button type="submit">Save rents</Button>
+                  <SavedBadge show={saved === "1"} />
+                </div>
+              )}
             </form>
           </NoEnterSubmit>
         </Card>

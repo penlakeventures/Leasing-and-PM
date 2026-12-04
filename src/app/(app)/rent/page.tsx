@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { Card, Table, Th, Td, Badge, EmptyState } from "@/components/ui";
 import { markRentPaid, markRentUnpaid, markAllRentPaidForPeriod } from "@/lib/actions/rent-payments";
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
-import { ensureCurrentPeriodPayments } from "@/lib/rent-reminders";
+import { ensureCurrentPeriodPayments, removeEmptyFutureCharges } from "@/lib/rent-reminders";
 import { isRentOverdue } from "@/lib/rules";
 import { monthStart, formatMonth } from "@/lib/finance";
 import { requireOwnerPage } from "@/lib/require-owner";
@@ -24,6 +24,7 @@ export default async function RentPage({
   // Guarantees the current month's charges exist even if the daily cron
   // hasn't run yet today — cheap and idempotent, safe to do on every load.
   await ensureCurrentPeriodPayments();
+  await removeEmptyFutureCharges();
 
   const projects = await prisma.projectEntity.findMany({ orderBy: { displayOrder: "asc" } });
   const currentPeriodIso = monthStart().toISOString();
