@@ -155,11 +155,17 @@ export function Th({ children }: { children?: ReactNode }) {
 export function Td({
   children,
   className = "",
+  colSpan,
 }: {
   children?: ReactNode;
   className?: string;
+  colSpan?: number;
 }) {
-  return <td className={`px-4 py-2 text-neutral-700 ${className}`}>{children}</td>;
+  return (
+    <td className={`px-4 py-2 text-neutral-700 ${className}`} colSpan={colSpan}>
+      {children}
+    </td>
+  );
 }
 
 export function EmptyState({ children }: { children: ReactNode }) {

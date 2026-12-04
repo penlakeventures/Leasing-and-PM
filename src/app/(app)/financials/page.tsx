@@ -51,6 +51,7 @@ export default async function FinancialsPage({
     expensesThisMonth,
     utilityThisMonth,
     unitExpensesThisMonth,
+    projectExpensesThisMonth,
     filterFeesThisMonth,
     depositRetentionsThisMonth,
     depositsThisMonth,
@@ -58,6 +59,7 @@ export default async function FinancialsPage({
     trailingExpenses,
     trailingUtility,
     trailingUnitExpenses,
+    trailingProjectExpenses,
     trailingFilterFees,
     trailingDepositRetentions,
     allSettings,
@@ -71,6 +73,7 @@ export default async function FinancialsPage({
     prisma.monthlyExpense.findMany({ where: { month } }),
     prisma.utilityContribution.findMany({ where: { month }, include: { unit: true } }),
     prisma.unitExpense.findMany({ where: { month }, include: { unit: true } }),
+    prisma.projectVariableExpense.findMany({ where: { month } }),
     prisma.filterFee.findMany({ where: { month }, include: { unit: true } }),
     // Net amount kept from a security deposit (for damages/cleaning) and
     // transferred to the project's operating account — real income for
@@ -95,6 +98,7 @@ export default async function FinancialsPage({
     prisma.monthlyExpense.findMany({ where: { month: { gte: trailingStart, lte: month } } }),
     prisma.utilityContribution.findMany({ where: { month: { gte: trailingStart, lte: month } } }),
     prisma.unitExpense.findMany({ where: { month: { gte: trailingStart, lte: month } } }),
+    prisma.projectVariableExpense.findMany({ where: { month: { gte: trailingStart, lte: month } } }),
     prisma.filterFee.findMany({ where: { month: { gte: trailingStart, lte: month } } }),
     prisma.depositRetention.findMany({ where: { month: { gte: trailingStart, lte: month } } }),
     prisma.financialSettings.findMany(),
@@ -133,6 +137,12 @@ export default async function FinancialsPage({
   for (const e of unitExpensesThisMonth) {
     const key = e.unit.projectEntityId;
     unitExpenseByProject.set(key, (unitExpenseByProject.get(key) ?? 0) + Number(e.amount));
+  }
+
+  const projectExpenseByProject = new Map<string, number>();
+  for (const e of projectExpensesThisMonth) {
+    const key = e.projectEntityId;
+    projectExpenseByProject.set(key, (projectExpenseByProject.get(key) ?? 0) + Number(e.amount));
   }
 
   const filterFeeByProject = new Map<string, number>();
@@ -174,6 +184,7 @@ export default async function FinancialsPage({
       totalExpense(expenseRow) +
       (utilityByProject.get(project.id) ?? 0) +
       (unitExpenseByProject.get(project.id) ?? 0) +
+      (projectExpenseByProject.get(project.id) ?? 0) +
       fixedExpense;
     const deposits = depositsByProject.get(project.id) ?? { received: 0, returned: 0, entries: [] };
     return { project, income, expenses, net: income - expenses, deposits };
@@ -198,6 +209,7 @@ export default async function FinancialsPage({
     trailingExpenses.reduce((s, e) => s + totalExpense(e), 0) +
     trailingUtility.reduce((s, u) => s + Number(u.amount), 0) +
     trailingUnitExpenses.reduce((s, e) => s + Number(e.amount), 0) +
+    trailingProjectExpenses.reduce((s, e) => s + Number(e.amount), 0) +
     trailingFixedExpenseTotal;
   const trailingNet = trailingIncome - trailingExpensesTotal;
 

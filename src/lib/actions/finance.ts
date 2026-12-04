@@ -4,7 +4,13 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireOwnerAction } from "@/lib/require-owner";
-import { EXPENSE_CATEGORIES, FIXED_EXPENSE_CATEGORIES, UNIT_EXPENSE_CATEGORIES, monthStart } from "@/lib/finance";
+import {
+  EXPENSE_CATEGORIES,
+  FIXED_EXPENSE_CATEGORIES,
+  UNIT_EXPENSE_CATEGORIES,
+  VARIABLE_EXPENSE_CATEGORIES,
+  monthStart,
+} from "@/lib/finance";
 import { withSaved } from "@/lib/saved-redirect";
 
 // One row per project per month — see MonthlyExpense's own comment in
@@ -33,15 +39,15 @@ export async function upsertMonthlyExpense(
   redirect(withSaved(`/financials?month=${monthIso}`));
 }
 
-// Every variable, per-unit expense on the Financials "Expenses" detail
-// page's unit table — Utility Contribution to Town (name="utility-
-// <unitId>") plus each of UNIT_EXPENSE_CATEGORIES (name="<key>-<unitId>")
+// Every variable expense on the Financials "Expenses" detail page's unit
+// table — the top "Whole project" row (name="project-<categoryKey>", one
+// of VARIABLE_EXPENSE_CATEGORIES, for a charge that isn't billed to any
+// one unit) plus, per unit, Utility Contribution to Town (name="utility-
+// <unitId>") and each of UNIT_EXPENSE_CATEGORIES (name="<key>-<unitId>")
 // — saved together in one submit, same one-button pattern as the Rent
-// tab. Unlike every project-wide MonthlyExpense category, these vary per
-// unit, so it's one row per unit per month rather than one number per
-// project. A blank or zero input clears any existing row for that
-// unit/month/category instead of storing a 0, so a unit that never has
-// one doesn't accumulate empty rows forever.
+// tab. A blank or zero input clears any existing row for that
+// month/category instead of storing a 0, so one that's never used
+// doesn't accumulate empty rows forever.
 export async function upsertUnitVariableExpenses(
   projectEntityId: string,
   monthIso: string,
@@ -50,6 +56,25 @@ export async function upsertUnitVariableExpenses(
   await requireOwnerAction();
 
   const month = new Date(monthIso);
+
+  await Promise.all(
+    VARIABLE_EXPENSE_CATEGORIES.map(async (c) => {
+      const raw = formData.get(`project-${c.key}`) as string | null;
+      const amount = raw?.trim() ? Number(raw) : 0;
+      if (amount > 0) {
+        await prisma.projectVariableExpense.upsert({
+          where: { projectEntityId_month_category: { projectEntityId, month, category: c.key } },
+          create: { projectEntityId, month, category: c.key, amount },
+          update: { amount },
+        });
+      } else {
+        await prisma.projectVariableExpense.deleteMany({
+          where: { projectEntityId, month, category: c.key },
+        });
+      }
+    }),
+  );
+
   const units = await prisma.unit.findMany({ where: { projectEntityId }, select: { id: true } });
 
   await Promise.all(

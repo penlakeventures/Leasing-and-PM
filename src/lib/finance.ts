@@ -111,3 +111,13 @@ export const UNIT_EXPENSE_CATEGORIES = [
 ] as const;
 
 export type UnitExpenseCategoryKey = (typeof UNIT_EXPENSE_CATEGORIES)[number]["key"];
+
+// The same 4 columns as the "Variable expenses, by unit" table — Utility
+// Contribution to Town plus UNIT_EXPENSE_CATEGORIES — for that table's own
+// top "Whole project" row (ProjectVariableExpense), where "utility" is
+// just another category key rather than writing into the per-unit
+// UtilityContribution table.
+export const VARIABLE_EXPENSE_CATEGORIES: { key: string; label: string }[] = [
+  { key: "utility", label: "Utility Contribution to Town" },
+  ...UNIT_EXPENSE_CATEGORIES,
+];

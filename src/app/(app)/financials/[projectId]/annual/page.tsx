@@ -8,6 +8,7 @@ import {
   EXPENSE_GROUPS,
   FIXED_EXPENSE_CATEGORIES,
   UNIT_EXPENSE_CATEGORIES,
+  VARIABLE_EXPENSE_CATEGORIES,
   fixedExpenseAmount,
   fiscalYearEndFor,
   fiscalYearMonths,
@@ -46,6 +47,7 @@ export default async function AnnualReportPage({
     expenses,
     utilityContributions,
     unitExpenses,
+    projectExpenses,
     filterFees,
     depositRetentions,
     deposits,
@@ -70,6 +72,9 @@ export default async function AnnualReportPage({
     prisma.unitExpense.findMany({
       where: { unit: { projectEntityId: projectId }, month: { gte: fyStart, lt: fyEndExclusive } },
       include: { unit: true },
+    }),
+    prisma.projectVariableExpense.findMany({
+      where: { projectEntityId: projectId, month: { gte: fyStart, lt: fyEndExclusive } },
     }),
     prisma.filterFee.findMany({
       where: { unit: { projectEntityId: projectId }, month: { gte: fyStart, lt: fyEndExclusive } },
@@ -146,6 +151,18 @@ export default async function AnnualReportPage({
     unitExpenseUnitLabel.set(e.unitId, e.unit.unitNumber);
   }
 
+  // projectExpense[categoryKey][monthKey] = amount — a charge for the
+  // whole project, not any one unit (the "Whole project" row on the
+  // Expenses detail page), one of VARIABLE_EXPENSE_CATEGORIES (which
+  // includes "utility" alongside UNIT_EXPENSE_CATEGORIES).
+  const projectExpenseByCategory = new Map<string, Map<string, number>>();
+  for (const e of projectExpenses) {
+    const key = monthKey(e.month);
+    const byMonth = projectExpenseByCategory.get(e.category) ?? new Map<string, number>();
+    byMonth.set(key, Number(e.amount));
+    projectExpenseByCategory.set(e.category, byMonth);
+  }
+
   // filterFee[unitId][monthKey] = amount — same sparse-rows idea as
   // utility above, but this one's an income stream, not an expense.
   const filterFee = new Map<string, Map<string, number>>();
@@ -207,11 +224,15 @@ export default async function AnnualReportPage({
       if (!byUnit) return sum;
       return sum + units.reduce((s, u) => s + (byUnit.get(u.id)?.get(key) ?? 0), 0);
     }, 0);
+    const projectExpenseTotal = VARIABLE_EXPENSE_CATEGORIES.reduce(
+      (s, c) => s + (projectExpenseByCategory.get(c.key)?.get(key) ?? 0),
+      0,
+    );
     const fixedTotal = FIXED_EXPENSE_CATEGORIES.reduce(
       (s, c) => s + fixedExpenseAmount(fixedRates, c.key, m),
       0,
     );
-    return categoryTotal + utilityTotal + unitExpenseTotal + fixedTotal;
+    return categoryTotal + utilityTotal + unitExpenseTotal + projectExpenseTotal + fixedTotal;
   });
   const netByMonth = monthKeys.map((_, i) => totalIncomeByMonth[i] - totalExpenseByMonth[i]);
 
@@ -344,7 +365,7 @@ export default async function AnnualReportPage({
               </Fragment>
             ))}
 
-            {utilityUnitIds.length > 0 && (
+            {(utilityUnitIds.length > 0 || projectExpenseByCategory.has("utility")) && (
               <>
                 <tr>
                   <Td className="pt-4 font-medium">Utility Contribution to Town</Td>
@@ -352,6 +373,14 @@ export default async function AnnualReportPage({
                     <Td key={monthKey(m) + "util"} />
                   ))}
                 </tr>
+                {projectExpenseByCategory.has("utility") && (
+                  <tr>
+                    <Td className="pl-6 text-neutral-500">Whole project</Td>
+                    {monthKeys.map((key) => (
+                      <Td key={key}>{money(projectExpenseByCategory.get("utility")?.get(key) ?? 0)}</Td>
+                    ))}
+                  </tr>
+                )}
                 {utilityUnitIds.map((unitId) => (
                   <tr key={unitId}>
                     <Td className="pl-6">{utilityUnitLabel.get(unitId)}</Td>
@@ -366,7 +395,8 @@ export default async function AnnualReportPage({
             {UNIT_EXPENSE_CATEGORIES.map((c) => {
               const byUnit = unitExpenseByCategory.get(c.key);
               const unitIds = byUnit ? [...byUnit.keys()] : [];
-              if (unitIds.length === 0) return null;
+              const hasProjectRow = projectExpenseByCategory.has(c.key);
+              if (unitIds.length === 0 && !hasProjectRow) return null;
               return (
                 <Fragment key={c.key}>
                   <tr>
@@ -375,6 +405,14 @@ export default async function AnnualReportPage({
                       <Td key={monthKey(m) + c.key} />
                     ))}
                   </tr>
+                  {hasProjectRow && (
+                    <tr>
+                      <Td className="pl-6 text-neutral-500">Whole project</Td>
+                      {monthKeys.map((key) => (
+                        <Td key={key}>{money(projectExpenseByCategory.get(c.key)?.get(key) ?? 0)}</Td>
+                      ))}
+                    </tr>
+                  )}
                   {unitIds.map((unitId) => (
                     <tr key={unitId}>
                       <Td className="pl-6">{unitExpenseUnitLabel.get(unitId)}</Td>

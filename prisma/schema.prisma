@@ -70,6 +70,7 @@ model ProjectEntity {
   monthlyExpenses   MonthlyExpense[]
   financialSettings FinancialSettings?
   fixedExpenseRates FixedExpenseRate[]
+  projectVariableExpenses ProjectVariableExpense[]
 
   @@map("project_entities")
 }
@@ -487,6 +488,27 @@ model UnitExpense {
   @@unique([unitId, month, category])
   @@index([month])
   @@map("unit_expenses")
+}
+
+// The same categories as UnitExpense (plus Utility Contribution to Town),
+// but for a charge that belongs to the whole project, not any one unit —
+// one waste-removal or snow-removal invoice for the whole property, e.g.,
+// rather than something billed per unit. Entered on the same "Variable
+// expenses, by unit" table as UnitExpense/UtilityContribution, as that
+// table's own top "Whole project" row.
+model ProjectVariableExpense {
+  id              String        @id @default(cuid())
+  projectEntityId String
+  projectEntity   ProjectEntity @relation(fields: [projectEntityId], references: [id], onDelete: Restrict)
+  category        String
+  month           DateTime
+  amount          Decimal       @db.Decimal(10, 2)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@unique([projectEntityId, month, category])
+  @@index([month])
+  @@map("project_variable_expenses")
 }
 
 // The recurring $50-ish furnace-filter-replacement fee some tenants add

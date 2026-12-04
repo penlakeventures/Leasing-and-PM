@@ -8,6 +8,7 @@ import {
   EXPENSE_GROUPS,
   FIXED_EXPENSE_CATEGORIES,
   UNIT_EXPENSE_CATEGORIES,
+  VARIABLE_EXPENSE_CATEGORIES,
   fixedExpenseAmount,
   monthStart,
   shiftMonth,
@@ -82,12 +83,15 @@ export default async function EditFinancialsPage({
     leasesByUnit.set(l.unitId, list);
   }
 
-  const [contributions, unitExpenses] = await Promise.all([
+  const [contributions, unitExpenses, projectExpenses] = await Promise.all([
     prisma.utilityContribution.findMany({
       where: { month, unitId: { in: units.map((u) => u.id) } },
     }),
     prisma.unitExpense.findMany({
       where: { month, unitId: { in: units.map((u) => u.id) } },
+    }),
+    prisma.projectVariableExpense.findMany({
+      where: { month, projectEntityId: projectId },
     }),
   ]);
   const utilityByUnit = new Map(contributions.map((c) => [c.unitId, Number(c.amount)]));
@@ -95,6 +99,7 @@ export default async function EditFinancialsPage({
   for (const e of unitExpenses) {
     unitExpenseByUnitAndCategory.set(`${e.unitId}:${e.category}`, Number(e.amount));
   }
+  const projectExpenseByCategory = new Map(projectExpenses.map((e) => [e.category, Number(e.amount)]));
 
   const rows = units.map((unit) => {
     const unitLeases = leasesByUnit.get(unit.id) ?? [];
@@ -172,6 +177,27 @@ export default async function EditFinancialsPage({
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
+                <tr className="bg-neutral-50">
+                  <Td colSpan={2} className="font-medium text-neutral-900">
+                    Whole project
+                    <span className="ml-1 font-normal text-neutral-400">(not billed to any one unit)</span>
+                  </Td>
+                  {VARIABLE_EXPENSE_CATEGORIES.map((c) => (
+                    <Td key={c.key}>
+                      <Input
+                        name={`project-${c.key}`}
+                        type="number"
+                        step="0.01"
+                        min={0}
+                        defaultValue={
+                          projectExpenseByCategory.get(c.key)
+                            ? String(projectExpenseByCategory.get(c.key))
+                            : ""
+                        }
+                      />
+                    </Td>
+                  ))}
+                </tr>
                 {rows.map((r) => (
                   <tr key={r.unit.id}>
                     <Td>
