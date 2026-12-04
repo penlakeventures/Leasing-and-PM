@@ -121,3 +121,9 @@ export const VARIABLE_EXPENSE_CATEGORIES: { key: string; label: string }[] = [
   { key: "utility", label: "Utility Contribution to Town" },
   ...UNIT_EXPENSE_CATEGORIES,
 ];
+
+// Killarney23 and Glenbrook30 were financed under a different CMHC program
+// with no rent-increase/CPI affordability requirement — excluded from the
+// Rent tab's "Rent increase history" report entirely, regardless of any
+// unit's own Market/Affordable flag.
+export const RENT_INCREASE_EXEMPT_PROJECTS = ["Killarney23", "Glenbrook30"];

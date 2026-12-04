@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { Card, Table, Th, Td, Input, Button, Badge, PageHeader, LinkButton, SavedBadge } from "@/components/ui";
 import { requireOwnerPage } from "@/lib/require-owner";
 import { checkRentEscalation } from "@/lib/rules";
+import { RENT_INCREASE_EXEMPT_PROJECTS } from "@/lib/finance";
 import { upsertUnitAnnualRents } from "@/lib/actions/rent-increases";
 import Link from "next/link";
 
@@ -34,6 +35,7 @@ export default async function RentIncreasesPage({
 
   const [units, rentRows, cpiRates] = await Promise.all([
     prisma.unit.findMany({
+      where: { projectEntity: { internalName: { notIn: RENT_INCREASE_EXEMPT_PROJECTS } } },
       include: { projectEntity: true },
       orderBy: [{ projectEntity: { displayOrder: "asc" } }, { unitNumber: "asc" }],
     }),

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireOwnerAction } from "@/lib/require-owner";
 import { withSaved } from "@/lib/saved-redirect";
+import { RENT_INCREASE_EXEMPT_PROJECTS } from "@/lib/finance";
 
 // The "Rent increase history" report's one big form — every unit, every
 // year currently in the visible window, keyed by name="rent-<unitId>-
@@ -19,7 +20,13 @@ export async function upsertUnitAnnualRents(
 ) {
   await requireOwnerAction();
 
-  const units = await prisma.unit.findMany({ select: { id: true } });
+  // Scoped to the same units the report page shows — skipping the exempt
+  // projects here too, so a save doesn't wipe out any of their rows by
+  // treating their absent form fields as a blank entry.
+  const units = await prisma.unit.findMany({
+    where: { projectEntity: { internalName: { notIn: RENT_INCREASE_EXEMPT_PROJECTS } } },
+    select: { id: true },
+  });
 
   await Promise.all(
     units.flatMap((u) =>
