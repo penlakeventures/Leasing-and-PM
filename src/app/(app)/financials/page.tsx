@@ -316,7 +316,7 @@ export default async function FinancialsPage({
             ))}
           </tbody>
           <tfoot>
-            <tr className="border-t border-neutral-200 bg-neutral-50 font-medium">
+            <tr className="border-t border-neutral-200 bg-neutral-50 font-bold">
               <Td>Total</Td>
               <Td>{money(totalIncome)}</Td>
               <Td>{money(totalExpenses)}</Td>
@@ -378,7 +378,7 @@ export default async function FinancialsPage({
             })}
           </tbody>
           <tfoot>
-            <tr className="border-t border-neutral-200 bg-neutral-50 font-medium">
+            <tr className="border-t border-neutral-200 bg-neutral-50 font-bold">
               <Td>Total</Td>
               <Td>
                 {money(
