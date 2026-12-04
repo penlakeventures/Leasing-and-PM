@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useRef } from "react";
 
 // The five settings tabs staff rarely need — tucked into a dropdown near
 // the account controls instead of taking up space in the main Nav row
@@ -17,8 +20,15 @@ function AttentionDot() {
 }
 
 export function SettingsMenu({ missingCpiRate }: { missingCpiRate: boolean }) {
+  const detailsRef = useRef<HTMLDetailsElement>(null);
   return (
-    <details className="relative">
+    <details
+      ref={detailsRef}
+      className="relative"
+      onMouseLeave={() => {
+        if (detailsRef.current) detailsRef.current.open = false;
+      }}
+    >
       <summary className="cursor-pointer list-none rounded-md px-3 py-1.5 text-sm font-medium text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 [&::-webkit-details-marker]:hidden">
         Settings ▾
         {missingCpiRate && <AttentionDot />}

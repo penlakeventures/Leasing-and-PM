@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { updateLeaseNotes } from "@/lib/actions/leases";
 
@@ -92,8 +92,15 @@ function FilterDropdown({
   onChange: (next: Set<string> | null) => void;
 }) {
   const allSelected = selected === null || selected.size === options.length;
+  const detailsRef = useRef<HTMLDetailsElement>(null);
   return (
-    <details className="relative inline-block">
+    <details
+      ref={detailsRef}
+      className="relative inline-block"
+      onMouseLeave={() => {
+        if (detailsRef.current) detailsRef.current.open = false;
+      }}
+    >
       <summary
         className={`ml-1 cursor-pointer list-none rounded px-1 text-xs [&::-webkit-details-marker]:hidden ${
           allSelected ? "text-neutral-400" : "text-blue-600"
