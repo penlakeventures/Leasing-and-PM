@@ -224,6 +224,16 @@ export function LeaseForm({
           Periodic (month-to-month, no fixed end date)
         </label>
 
+        {!renewalOf && !defaultValues && (
+          <label className="flex items-center gap-2 text-sm text-neutral-700">
+            <input type="checkbox" name="skipDropboxFolder" className="rounded border-neutral-300" />
+            Don&apos;t create or move Dropbox folders — check this when entering a tenancy that
+            already exists (e.g. catching up a lease that expired without ever being renewed in
+            the app), so the real folder already in use for this tenant isn&apos;t archived or
+            replaced.
+          </label>
+        )}
+
         {existingTenants ? (
           <Field label="Tenant(s)" htmlFor="_existing-tenants">
             <div

@@ -28,6 +28,12 @@ function parseLeaseForm(formData: FormData) {
     signedDate: signedDateRaw ? new Date(signedDateRaw) : null,
     renewedFromLeaseId: (formData.get("renewedFromLeaseId") as string)?.trim() || null,
     notes: (formData.get("notes") as string)?.trim() || null,
+    // For entering a tenancy that already exists in real life (e.g.
+    // catching up a lease that expired without ever being renewed in the
+    // app) rather than a genuinely new tenant moving in — skips the
+    // auto-file block below entirely, so the real Dropbox folder already
+    // in use for this tenant is never archived or replaced.
+    skipDropboxFolder: formData.get("skipDropboxFolder") === "on",
   };
 }
 
@@ -177,11 +183,13 @@ export async function createLease(formData: FormData) {
   // archiving the previous tenant's folder into that project's Past
   // tenants folder first, if one's still there — and store the resulting
   // shared link as the lease's document link. Skipped entirely for a
-  // same-tenant renewal, which already got its folder carried over above.
-  // Never blocks lease creation: if Dropbox isn't connected yet or the
-  // call fails, the lease is still saved and staff can paste a link in by
-  // hand as before.
-  if (!carriedOverFolder) {
+  // same-tenant renewal, which already got its folder carried over above,
+  // and for "Don't create or move Dropbox folders" (skipDropboxFolder) —
+  // entering a tenancy that already exists shouldn't archive or replace
+  // whatever real folder is already in use for that tenant. Never blocks
+  // lease creation: if Dropbox isn't connected yet or the call fails, the
+  // lease is still saved and staff can paste a link in by hand as before.
+  if (!carriedOverFolder && !data.skipDropboxFolder) {
     try {
       const [unit, tenants] = await Promise.all([
         prisma.unit.findUnique({
