@@ -377,6 +377,49 @@ export default async function FinancialsPage({
               );
             })}
           </tbody>
+          <tfoot>
+            <tr className="border-t border-neutral-200 bg-neutral-50 font-medium">
+              <Td>Total</Td>
+              <Td>
+                {money(
+                  projects.reduce(
+                    (s, p) => s + Number(settingsByProject.get(p.id)?.totalCityAssessment ?? 0),
+                    0,
+                  ),
+                )}
+              </Td>
+              <Td>
+                {money(
+                  projects.reduce(
+                    (s, p) => s + Number(settingsByProject.get(p.id)?.estimatedMarketValue ?? 0),
+                    0,
+                  ),
+                )}
+              </Td>
+              <Td>
+                {money(
+                  projects.reduce(
+                    (s, p) => s + Number(settingsByProject.get(p.id)?.loanBalance ?? 0),
+                    0,
+                  ),
+                )}
+              </Td>
+              <Td>
+                {money(
+                  projects.reduce((s, p) => {
+                    const sv = settingsByProject.get(p.id);
+                    const equity =
+                      sv?.estimatedMarketValue != null && sv?.loanBalance != null
+                        ? Number(sv.estimatedMarketValue) - Number(sv.loanBalance)
+                        : 0;
+                    return s + equity;
+                  }, 0),
+                )}
+              </Td>
+              <Td></Td>
+              <Td></Td>
+            </tr>
+          </tfoot>
         </Table>
       </div>
     </div>
