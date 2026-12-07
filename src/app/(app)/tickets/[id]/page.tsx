@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import { PageHeader, Button } from "@/components/ui";
 import { TicketForm } from "@/components/ticket-form";
+import { TicketAttachments } from "@/components/ticket-attachments";
 import { updateTicket, resolveTicket } from "@/lib/actions/tickets";
 
 export default async function TicketDetailPage({
@@ -14,7 +15,10 @@ export default async function TicketDetailPage({
   const { id } = await params;
   const { error } = await searchParams;
   const [ticket, units, tenants, vendors] = await Promise.all([
-    prisma.maintenanceTicket.findUnique({ where: { id }, include: { vendor: true } }),
+    prisma.maintenanceTicket.findUnique({
+      where: { id },
+      include: { vendor: true, attachments: { orderBy: { createdAt: "desc" } } },
+    }),
     prisma.unit.findMany({
       orderBy: { projectEntity: { displayOrder: "asc" } },
       include: { projectEntity: true },
@@ -46,6 +50,7 @@ export default async function TicketDetailPage({
         defaultValues={ticket}
         error={error}
       />
+      <TicketAttachments ticketId={id} attachments={ticket.attachments} />
     </div>
   );
 }

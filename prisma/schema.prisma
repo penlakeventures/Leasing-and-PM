@@ -717,9 +717,31 @@ model MaintenanceTicket {
   createdAt   DateTime       @default(now())
   resolvedAt  DateTime?
 
+  attachments TicketAttachment[]
+
   @@index([unitId])
   @@index([status])
   @@map("maintenance_tickets")
+}
+
+// An invoice or other file for one ticket — e.g. what the vendor sends
+// after a repair. Stored directly in the database (not filed to Dropbox,
+// unlike lease documents): these are small, one-off, and tied to the
+// ticket itself rather than a tenancy, so there's no folder they'd
+// naturally belong in. Cascades with the ticket since an attachment has
+// no meaning without it.
+model TicketAttachment {
+  id          String           @id @default(cuid())
+  ticketId    String
+  ticket      MaintenanceTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  filename    String
+  contentType String
+  size        Int
+  data        Bytes
+  createdAt   DateTime         @default(now())
+
+  @@index([ticketId])
+  @@map("ticket_attachments")
 }
 
 // ---------------------------------------------------------------------------
