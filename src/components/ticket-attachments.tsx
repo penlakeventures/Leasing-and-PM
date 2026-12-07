@@ -1,4 +1,5 @@
-import { Card, Field, Button } from "@/components/ui";
+import { Card, Button } from "@/components/ui";
+import { FileTypeIcon } from "@/components/lease-documents";
 import { uploadTicketAttachment, deleteTicketAttachment } from "@/lib/actions/ticket-attachments";
 
 function formatSize(bytes: number): string {
@@ -27,7 +28,9 @@ type Attachment = {
 // Invoices or other files for one ticket — stored directly in the
 // database (see TicketAttachment's own comment in schema.prisma), not
 // filed to Dropbox like lease documents, so there's no folder-presence
-// check here the way LeaseDocuments has.
+// check here the way LeaseDocuments has. Same row/upload styling as the
+// lease documents panel, just with a Remove link since there's no
+// Dropbox folder to go delete the file from directly.
 export function TicketAttachments({
   ticketId,
   attachments,
@@ -37,51 +40,56 @@ export function TicketAttachments({
 }) {
   const uploadWithId = uploadTicketAttachment.bind(null, ticketId);
   return (
-    <div>
-      <h3 className="mb-1 text-sm font-semibold text-neutral-900">Attachments</h3>
-      <p className="mb-3 text-sm text-neutral-500">
-        Invoices or other files for this ticket — kept here, not filed to Dropbox.
-      </p>
-      <Card>
-        <form action={uploadWithId} className="mb-4 flex items-end gap-3">
-          <Field label="Add a file" htmlFor="file">
-            <input id="file" name="file" type="file" required className="block text-sm" />
-          </Field>
-          <Button type="submit">Upload</Button>
-        </form>
-        {attachments.length === 0 ? (
-          <p className="text-sm text-neutral-500">No attachments yet.</p>
-        ) : (
-          <ul className="divide-y divide-neutral-100">
-            {attachments.map((a) => {
-              const base = `/api/tickets/attachments?id=${a.id}`;
-              return (
-                <li key={a.id} className="flex items-center justify-between gap-2 py-2 text-sm">
+    <Card>
+      <h2 className="mb-3 text-sm font-semibold text-neutral-900">Attachments</h2>
+      {attachments.length === 0 ? (
+        <p className="mb-3 text-sm text-neutral-500">
+          No attachments yet — an invoice or other file for this ticket, kept here rather than
+          filed to Dropbox.
+        </p>
+      ) : (
+        <div className="mb-3 divide-y divide-neutral-100">
+          {attachments.map((a) => {
+            const base = `/api/tickets/attachments?id=${a.id}`;
+            return (
+              <div key={a.id} className="flex items-center justify-between gap-2 py-1 text-sm">
+                <span className="flex min-w-0 items-center gap-2">
+                  <FileTypeIcon filename={a.filename} />
                   <span className="truncate" title={a.filename}>
                     {a.filename}
                   </span>
-                  <span className="flex shrink-0 items-center gap-3 text-xs">
-                    <span className="text-neutral-400">{formatSize(a.size)}</span>
-                    {isViewableInBrowser(a.filename) && (
-                      <a href={`${base}&mode=view`} target="_blank" rel="noopener noreferrer" className="underline">
-                        View
-                      </a>
-                    )}
-                    <a href={`${base}&mode=download`} className="underline">
-                      Download
+                </span>
+                <span className="flex shrink-0 items-center gap-3 text-xs">
+                  <span className="text-neutral-400">{formatSize(a.size)}</span>
+                  {isViewableInBrowser(a.filename) && (
+                    <a href={`${base}&mode=view`} target="_blank" rel="noopener noreferrer" className="underline">
+                      View
                     </a>
-                    <form action={deleteTicketAttachment.bind(null, ticketId, a.id)}>
-                      <button type="submit" className="text-neutral-600 underline">
-                        Remove
-                      </button>
-                    </form>
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
-    </div>
+                  )}
+                  <a href={`${base}&mode=download`} className="underline">
+                    Download
+                  </a>
+                  <form action={deleteTicketAttachment.bind(null, ticketId, a.id)}>
+                    <button type="submit" className="text-neutral-600 underline">
+                      Remove
+                    </button>
+                  </form>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <form action={uploadWithId} className="flex flex-wrap items-center gap-2">
+        <input
+          type="file"
+          name="file"
+          required
+          className="block text-sm text-neutral-700 file:mr-3 file:rounded-md file:border-0 file:bg-neutral-900 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-white hover:file:bg-neutral-800"
+        />
+        <Button type="submit">Upload</Button>
+        <p className="w-full text-xs text-neutral-500">Files up to 50 MB.</p>
+      </form>
+    </Card>
   );
 }

@@ -31,7 +31,7 @@ export function isViewableInBrowser(filename: string): boolean {
 // Finder/Explorer file icons) — purely cosmetic, so an auto-generated name
 // like a SingleKey report's UUID-based filename at least *looks* like a
 // recognizable document instead of a bare line of text.
-function FileTypeIcon({ filename }: { filename: string }) {
+export function FileTypeIcon({ filename }: { filename: string }) {
   const ext = filename.toLowerCase().split(".").pop() ?? "";
   const label = ext.length > 0 && ext.length <= 4 ? ext.toUpperCase() : "FILE";
   const color =
