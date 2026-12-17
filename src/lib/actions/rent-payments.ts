@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { requireOwnerAction } from "@/lib/require-owner";
 import { withSaved } from "@/lib/saved-redirect";
 import { monthStart } from "@/lib/finance";
+import { isLeaseActiveOn } from "@/lib/rent-reminders";
 
 export async function markRentPaid(paymentId: string) {
   await requireOwnerAction();
@@ -81,18 +82,22 @@ async function adjustFuturePeriodPaid(leaseId: string, period: Date, delta: numb
 // old spreadsheet: once a month, per project, typing in what came in for
 // every unit in one sitting, rather than clicking "Mark paid" lease by
 // lease as the month goes along. Every row on that screen submits through
-// here at once, keyed by payment id (amount-<paymentId>); a blank or zero
-// box means "nothing collected" and reverts that charge to unpaid, even
-// if it had been marked paid some other way before — this screen is
-// meant to be the record of what was actually collected, so a correction
-// here should stick. Each row's recurring Filter fee (filterFee-
-// <paymentId>) and Security deposit retained (depositRetained-<paymentId>)
-// save in the same submit, keyed by the lease's unit + this period rather
-// than the payment itself — neither is "rent" in the Amount collected
-// sense, even though both still count as income (see DepositRetention's
-// own comment in schema.prisma for why that one does). Rent prepayment
-// (prepayAmount-/prepayMonth-<paymentId>) is keyed by the lease instead —
-// see RentPrepayment's own comment in schema.prisma.
+// here at once, keyed by lease id (amount-<leaseId>, same for every other
+// field below) rather than the RentPayment's own id — a future period
+// (rent paid early, e.g. a tenant's January rent collected in December)
+// has no RentPayment row yet to key off of, so this looks up each active
+// lease directly and creates that row on demand, only once something is
+// actually entered for it; visiting a future month's screen without
+// typing anything still creates nothing, same as before. A blank or zero
+// Amount collected box means "nothing collected" and reverts that charge
+// to unpaid, even if it had been marked paid some other way before — this
+// screen is meant to be the record of what was actually collected, so a
+// correction here should stick. Filter fee and Security deposit retained
+// are keyed by the lease's unit + this period rather than the payment —
+// neither is "rent" in the Amount collected sense, even though both still
+// count as income (see DepositRetention's own comment in schema.prisma
+// for why that one does). Rent prepayment is keyed by the lease too — see
+// RentPrepayment's own comment in schema.prisma.
 export async function recordMonthlyRent(
   projectEntityId: string,
   monthIso: string,
@@ -100,29 +105,44 @@ export async function recordMonthlyRent(
 ) {
   await requireOwnerAction();
   const month = new Date(monthIso);
-  const payments = await prisma.rentPayment.findMany({
-    where: { period: month, lease: { unit: { projectEntityId } } },
-    include: { lease: { select: { id: true, unitId: true } } },
+  const asOf = new Date(month.getTime() + 12 * 60 * 60 * 1000);
+  const leases = await prisma.lease.findMany({
+    where: { unit: { projectEntityId } },
   });
+  const activeLeases = leases.filter((l) => isLeaseActiveOn(l, asOf));
 
   await Promise.all(
-    payments.map(async (p) => {
-      const raw = formData.get(`amount-${p.id}`) as string | null;
+    activeLeases.map(async (lease) => {
+      const leaseId = lease.id;
+      const unitId = lease.unitId;
+      const existingPayment = await prisma.rentPayment.findUnique({
+        where: { leaseId_period: { leaseId, period: month } },
+      });
+
+      const raw = formData.get(`amount-${leaseId}`) as string | null;
       const amount = raw?.trim() ? Number(raw) : 0;
       if (amount > 0) {
+        if (existingPayment) {
+          await prisma.rentPayment.update({
+            where: { id: existingPayment.id },
+            data: { amountPaid: amount, paidDate: existingPayment.paidDate ?? new Date() },
+          });
+        } else {
+          await prisma.rentPayment.create({
+            data: { leaseId, period: month, amountDue: lease.rentAmount, amountPaid: amount, paidDate: new Date() },
+          });
+        }
+      } else if (existingPayment) {
         await prisma.rentPayment.update({
-          where: { id: p.id },
-          data: { amountPaid: amount, paidDate: p.paidDate ?? new Date() },
-        });
-      } else {
-        await prisma.rentPayment.update({
-          where: { id: p.id },
+          where: { id: existingPayment.id },
           data: { amountPaid: null, paidDate: null },
         });
       }
+      // else: nothing collected and no row yet — leave it uncreated,
+      // same as ensureCurrentPeriodPayments never touching a future month
+      // nobody's actually recorded anything for.
 
-      const unitId = p.lease.unitId;
-      const feeRaw = formData.get(`filterFee-${p.id}`) as string | null;
+      const feeRaw = formData.get(`filterFee-${leaseId}`) as string | null;
       const fee = feeRaw?.trim() ? Number(feeRaw) : 0;
       if (fee > 0) {
         await prisma.filterFee.upsert({
@@ -134,7 +154,7 @@ export async function recordMonthlyRent(
         await prisma.filterFee.deleteMany({ where: { unitId, month } });
       }
 
-      const retainedRaw = formData.get(`depositRetained-${p.id}`) as string | null;
+      const retainedRaw = formData.get(`depositRetained-${leaseId}`) as string | null;
       const retained = retainedRaw?.trim() ? Number(retainedRaw) : 0;
       if (retained > 0) {
         await prisma.depositRetention.upsert({
@@ -146,7 +166,6 @@ export async function recordMonthlyRent(
         await prisma.depositRetention.deleteMany({ where: { unitId, month } });
       }
 
-      const leaseId = p.lease.id;
       const existingPrepayment = await prisma.rentPrepayment.findUnique({
         where: { leaseId_sourceMonth: { leaseId, sourceMonth: month } },
       });
@@ -162,9 +181,9 @@ export async function recordMonthlyRent(
         );
       }
 
-      const prepayAmountRaw = formData.get(`prepayAmount-${p.id}`) as string | null;
+      const prepayAmountRaw = formData.get(`prepayAmount-${leaseId}`) as string | null;
       const prepayAmount = prepayAmountRaw?.trim() ? Number(prepayAmountRaw) : 0;
-      const prepayMonthRaw = formData.get(`prepayMonth-${p.id}`) as string | null;
+      const prepayMonthRaw = formData.get(`prepayMonth-${leaseId}`) as string | null;
       const targetPeriod = prepayMonthRaw?.trim()
         ? monthStart(new Date(`${prepayMonthRaw}-01T00:00:00Z`))
         : null;

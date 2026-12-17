@@ -47,9 +47,11 @@ export default async function ProjectRentPage({
   // 1st reads as the last day of the *previous* month in Mountain time).
   const asOf = new Date(month.getTime() + 12 * 60 * 60 * 1000);
 
-  // A month that hasn't started yet can be looked at (e.g. to see a
-  // prepayment credited to it) but not recorded: no charges are created
-  // for it, and the form is read-only.
+  // A month that hasn't started yet can still be recorded on — a tenant
+  // paying early is a normal thing that happens — it's just rarer, so the
+  // banner below calls it out. No charge is auto-created for a future
+  // month the way the current one is (see ensureCurrentPeriodPayments);
+  // one is only created for a unit actually saved with something entered.
   const isFutureMonth = month.getTime() > currentRentPeriod().getTime();
 
   // Guarantees this period's charges exist for every lease in this
@@ -128,8 +130,11 @@ export default async function ProjectRentPage({
         Lease expired status instead of disappearing from the list. Security deposit retained is
         for damages/cleaning kept from the deposit instead of collected in cash — the net amount
         transferred to the operating account, counted as income for the month but not folded into
-        Amount collected. Rent prepayment credits a different, later month automatically (pick which
-        one) — most often a tenant&apos;s last month, paid ahead of time.
+        Amount collected. Rent prepayment credits a different month automatically, for a payment
+        that doesn&apos;t belong to this period at all (most often a tenant&apos;s last month, paid
+        ahead of time) — to record a specific future month&apos;s rent paid early instead, go to
+        that month&apos;s own screen here (use Next, below) and enter it directly, same as any
+        other month.
       </p>
 
       <div className="flex items-center justify-between">
@@ -155,8 +160,9 @@ export default async function ProjectRentPage({
 
       {isFutureMonth && (
         <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          {formatMonth(month)} hasn&apos;t started yet, so its rent can&apos;t be recorded here until
-          it does. Any prepayment already credited to this month is shown below.
+          {formatMonth(month)} hasn&apos;t started yet. Most units won&apos;t have anything to enter
+          here before then — only fill one in if that unit&apos;s rent for {formatMonth(month)} was
+          genuinely collected early.
         </p>
       )}
 
@@ -166,7 +172,7 @@ export default async function ProjectRentPage({
         <Card className="overflow-x-auto">
           <NoEnterSubmit>
             <form action={recordWithId}>
-              <fieldset disabled={isFutureMonth} className="min-w-0">
+              <div className="min-w-0">
               <Table>
                 <thead>
                   <tr>
@@ -203,25 +209,31 @@ export default async function ProjectRentPage({
                             <span className="text-neutral-400"> (lease expired)</span>
                           )}
                         </Td>
-                        <Td>{r.payment ? `$${r.payment.amountDue.toString()}` : "$0"}</Td>
                         <Td>
-                          {r.payment ? (
+                          {r.payment
+                            ? `$${r.payment.amountDue.toString()}`
+                            : r.activeLease
+                              ? `$${r.activeLease.rentAmount.toString()}`
+                              : "$0"}
+                        </Td>
+                        <Td>
+                          {r.activeLease ? (
                             <Input
-                              name={`amount-${r.payment.id}`}
+                              name={`amount-${r.activeLease.id}`}
                               type="number"
                               step="0.01"
                               min={0}
-                              placeholder={`$${r.payment.amountDue}`}
-                              defaultValue={r.payment.amountPaid ? String(r.payment.amountPaid) : ""}
+                              placeholder={`$${r.payment?.amountDue ?? r.activeLease.rentAmount}`}
+                              defaultValue={r.payment?.amountPaid ? String(r.payment.amountPaid) : ""}
                             />
                           ) : (
                             "—"
                           )}
                         </Td>
                         <Td>
-                          {r.payment ? (
+                          {r.activeLease ? (
                             <Input
-                              name={`filterFee-${r.payment.id}`}
+                              name={`filterFee-${r.activeLease.id}`}
                               type="number"
                               step="0.01"
                               min={0}
@@ -237,9 +249,9 @@ export default async function ProjectRentPage({
                           )}
                         </Td>
                         <Td>
-                          {r.payment ? (
+                          {r.activeLease ? (
                             <Input
-                              name={`depositRetained-${r.payment.id}`}
+                              name={`depositRetained-${r.activeLease.id}`}
                               type="number"
                               step="0.01"
                               min={0}
@@ -255,10 +267,10 @@ export default async function ProjectRentPage({
                           )}
                         </Td>
                         <Td>
-                          {r.payment && r.activeLease ? (
+                          {r.activeLease ? (
                             <div className="flex flex-col gap-1">
                               <Input
-                                name={`prepayAmount-${r.payment.id}`}
+                                name={`prepayAmount-${r.activeLease.id}`}
                                 type="number"
                                 step="0.01"
                                 min={0}
@@ -270,7 +282,7 @@ export default async function ProjectRentPage({
                                 }
                               />
                               <Input
-                                name={`prepayMonth-${r.payment.id}`}
+                                name={`prepayMonth-${r.activeLease.id}`}
                                 type="month"
                                 defaultValue={
                                   prepaymentByLeaseId.get(r.activeLease.id)
@@ -293,7 +305,7 @@ export default async function ProjectRentPage({
                             ) : (
                               <Badge tone="amber">Unpaid</Badge>
                             )
-                          ) : isFutureMonth && r.activeLease ? (
+                          ) : r.activeLease ? (
                             <Badge tone="neutral">Not due yet</Badge>
                           ) : r.mostRecentLease ? (
                             <Badge tone="red">Lease expired</Badge>
@@ -306,13 +318,11 @@ export default async function ProjectRentPage({
                   })}
                 </tbody>
               </Table>
-              </fieldset>
-              {!isFutureMonth && (
-                <div className="mt-4 flex items-center gap-3">
-                  <Button type="submit">Save rents</Button>
-                  <SavedBadge show={saved === "1"} />
-                </div>
-              )}
+              </div>
+              <div className="mt-4 flex items-center gap-3">
+                <Button type="submit">Save rents</Button>
+                <SavedBadge show={saved === "1"} />
+              </div>
             </form>
           </NoEnterSubmit>
         </Card>
