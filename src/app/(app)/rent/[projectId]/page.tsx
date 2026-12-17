@@ -223,6 +223,7 @@ export default async function ProjectRentPage({
                               type="number"
                               step="0.01"
                               min={0}
+                              autoComplete="off"
                               placeholder={`$${r.payment?.amountDue ?? r.activeLease.rentAmount}`}
                               defaultValue={r.payment?.amountPaid ? String(r.payment.amountPaid) : ""}
                             />
@@ -237,6 +238,7 @@ export default async function ProjectRentPage({
                               type="number"
                               step="0.01"
                               min={0}
+                              autoComplete="off"
                               placeholder="$50"
                               defaultValue={
                                 filterFeeByUnit.get(r.unit.id)
@@ -255,6 +257,7 @@ export default async function ProjectRentPage({
                               type="number"
                               step="0.01"
                               min={0}
+                              autoComplete="off"
                               placeholder="$0"
                               defaultValue={
                                 depositRetainedByUnit.get(r.unit.id)
@@ -274,6 +277,7 @@ export default async function ProjectRentPage({
                                 type="number"
                                 step="0.01"
                                 min={0}
+                                autoComplete="off"
                                 placeholder="$0"
                                 defaultValue={
                                   prepaymentByLeaseId.get(r.activeLease.id)
@@ -284,6 +288,7 @@ export default async function ProjectRentPage({
                               <Input
                                 name={`prepayMonth-${r.activeLease.id}`}
                                 type="month"
+                                autoComplete="off"
                                 defaultValue={
                                   prepaymentByLeaseId.get(r.activeLease.id)
                                     ? prepaymentByLeaseId
