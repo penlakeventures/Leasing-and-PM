@@ -171,7 +171,14 @@ export default async function ProjectRentPage({
       ) : (
         <Card className="overflow-x-auto">
           <NoEnterSubmit>
-            <form action={recordWithId}>
+            {/* key={monthIso} forces a full remount on Previous/Next — these are
+                uncontrolled inputs (defaultValue), and the Next/Previous links
+                are client-side navigations that otherwise reuse the same
+                <input> DOM nodes (same row key, same unit, each one's key is
+                keyed by unit/lease, not by month) across different months.
+                Without this, whatever was last showing in a field carries
+                over into the next month's view instead of resetting. */}
+            <form action={recordWithId} key={monthIso}>
               <div className="min-w-0">
               <Table>
                 <thead>
