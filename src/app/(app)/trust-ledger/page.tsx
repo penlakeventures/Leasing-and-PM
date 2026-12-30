@@ -43,9 +43,16 @@ export default async function TrustLedgerPage({
     (sum, d) => sum + Number(d.interestAccrued ?? 0),
     0,
   );
+  // A periodic lease has no real end date to count 10 days from, even if
+  // one's still sitting on the record (e.g. left over from before it was
+  // marked periodic) — same rule isLeaseActiveOn and the lease detail
+  // page's own DepositPanel use.
+  const tenancyEndDateOf = (lease: { periodic: boolean; endDate: Date | null }) =>
+    lease.periodic ? null : lease.endDate;
+
   const overdue = held.filter((d) =>
     isDepositOverdue({
-      tenancyEndDate: d.lease.endDate,
+      tenancyEndDate: tenancyEndDateOf(d.lease),
       dateReturned: d.dateReturned,
     }),
   );
@@ -117,8 +124,9 @@ export default async function TrustLedgerPage({
             {deposits.map((d) => {
               const tenantNames =
                 d.lease.tenants.map((t) => t.tenant.name).join(", ") || "—";
+              const tenancyEndDate = tenancyEndDateOf(d.lease);
               const isOverdue = isDepositOverdue({
-                tenancyEndDate: d.lease.endDate,
+                tenancyEndDate,
                 dateReturned: d.dateReturned,
               });
               return (
@@ -149,10 +157,8 @@ export default async function TrustLedgerPage({
                       ) : isOverdue ? (
                         <Badge tone="red">
                           Overdue — due{" "}
-                          {d.lease.endDate
-                            ? depositReturnDeadline(
-                                d.lease.endDate,
-                              ).toLocaleDateString()
+                          {tenancyEndDate
+                            ? depositReturnDeadline(tenancyEndDate).toLocaleDateString()
                             : ""}
                         </Badge>
                       ) : (

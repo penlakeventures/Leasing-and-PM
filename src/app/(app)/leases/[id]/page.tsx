@@ -217,7 +217,12 @@ export default async function LeaseDetailPage({
         leaseId={lease.id}
         deposit={lease.securityDeposit}
         monthlyRent={Number(lease.rentAmount)}
-        tenancyEndDate={lease.endDate}
+        // A periodic lease has no real end date to count 10 days from, even
+        // if one's still sitting on the record (e.g. left over from before
+        // it was marked periodic) — same "periodic overrides endDate" rule
+        // used everywhere else a lease's own end matters (isLeaseActiveOn,
+        // the renewal/Dropbox-Sign gating above).
+        tenancyEndDate={lease.periodic ? null : lease.endDate}
         savedSection={saved === "1" ? savedSection : undefined}
       />
 
