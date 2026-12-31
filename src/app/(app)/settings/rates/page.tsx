@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import { Card, Field, Input, Button, Table, Th, Td } from "@/components/ui";
+import { Card, Field, Input, Table, Th, Td } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import { upsertCpiRate, upsertDepositInterestRate } from "@/lib/actions/rates";
 
 export default async function RatesPage() {
@@ -24,7 +25,7 @@ export default async function RatesPage() {
             <Field label="CPI rate (%)" htmlFor="cpi-rate">
               <Input id="cpi-rate" name="ratePercent" type="number" step="0.01" required />
             </Field>
-            <Button type="submit">Save</Button>
+            <SubmitButton>Save</SubmitButton>
           </form>
           <Table>
             <thead>
@@ -57,7 +58,7 @@ export default async function RatesPage() {
             <Field label="Rate (%)" htmlFor="dep-rate">
               <Input id="dep-rate" name="ratePercent" type="number" step="0.001" required />
             </Field>
-            <Button type="submit">Save</Button>
+            <SubmitButton>Save</SubmitButton>
           </form>
           <Table>
             <thead>

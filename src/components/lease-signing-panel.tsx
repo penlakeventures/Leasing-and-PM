@@ -1,4 +1,5 @@
-import { Card, Field, Input, Button, Badge } from "@/components/ui";
+import { Card, Field, Input, Badge } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import type { LeaseMergeFields } from "@/lib/lease-document";
 
 export function LeaseSigningPanel({
@@ -155,7 +156,7 @@ export function LeaseSigningPanel({
           </label>
         </div>
         <div className="sm:col-span-2">
-          <Button type="submit">Send for signature</Button>
+          <SubmitButton pendingText="Sending…">Send for signature</SubmitButton>
         </div>
       </form>
     </Card>

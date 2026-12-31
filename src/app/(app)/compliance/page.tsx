@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import { Table, Th, Td, LinkButton, Badge, EmptyState, Input, Button, SavedBadge } from "@/components/ui";
+import { Table, Th, Td, LinkButton, Badge, EmptyState, Input, SavedBadge } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import { markSubmitted, setReportingDeadline } from "@/lib/actions/compliance";
 
 const fmtDateInput = (d: Date) => d.toISOString().slice(0, 10);
@@ -52,9 +53,7 @@ export default async function CompliancePage({
                       className="w-36"
                       defaultValue={r.reportingDeadline ? fmtDateInput(r.reportingDeadline) : ""}
                     />
-                    <Button type="submit" variant="secondary">
-                      Save
-                    </Button>
+                    <SubmitButton variant="secondary">Save</SubmitButton>
                     <SavedBadge show={saved === "1" && savedRecordId === r.id} />
                   </form>
                 </Td>
@@ -69,9 +68,7 @@ export default async function CompliancePage({
                   {!r.submittedDate && (
                     <form action={markSubmitted.bind(null, r.id)} className="flex items-center gap-2">
                       <Input type="date" name="submittedDate" className="w-36" />
-                      <Button type="submit" variant="secondary">
-                        Mark submitted
-                      </Button>
+                      <SubmitButton variant="secondary">Mark submitted</SubmitButton>
                     </form>
                   )}
                 </Td>

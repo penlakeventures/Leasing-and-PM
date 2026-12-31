@@ -12,13 +12,13 @@ import {
   Field,
   Input,
   Select,
-  Button,
   Table,
   Th,
   Td,
   Badge,
   SavedBadge,
 } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 
 export default async function StaffPage({
   searchParams,
@@ -91,7 +91,7 @@ export default async function StaffPage({
                   <option value="owner">Owner (full access)</option>
                 </Select>
               </Field>
-              <Button type="submit">Create account</Button>
+              <SubmitButton>Create account</SubmitButton>
             </form>
           </Card>
         </div>
@@ -135,9 +135,7 @@ export default async function StaffPage({
                             <option value="staff">Staff</option>
                             <option value="owner">Owner (full access)</option>
                           </Select>
-                          <Button type="submit" variant="secondary">
-                            Save
-                          </Button>
+                          <SubmitButton variant="secondary">Save</SubmitButton>
                           <SavedBadge show={saved === "1" && savedUserId === u.id} />
                         </form>
                       )}

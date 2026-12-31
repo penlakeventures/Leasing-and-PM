@@ -1,4 +1,5 @@
-import { Card, Field, Input, Button, Badge, SavedBadge } from "@/components/ui";
+import { Card, Field, Input, Badge, SavedBadge } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import {
   upsertSecurityDeposit,
   returnDeposit,
@@ -101,7 +102,7 @@ export function DepositPanel({
           />
         </Field>
         <div className="flex items-end gap-3">
-          <Button type="submit">{deposit ? "Update deposit" : "Record deposit"}</Button>
+          <SubmitButton>{deposit ? "Update deposit" : "Record deposit"}</SubmitButton>
           <SavedBadge show={savedSection === "deposit"} />
         </div>
       </form>
@@ -145,9 +146,7 @@ export function DepositPanel({
                 required
               />
             </Field>
-            <Button type="submit" variant="secondary">
-              Add
-            </Button>
+            <SubmitButton variant="secondary">Add</SubmitButton>
           </form>
 
           <form action={returnWithId} className="flex items-end gap-3">
@@ -163,9 +162,7 @@ export function DepositPanel({
                 }
               />
             </Field>
-            <Button type="submit" variant="secondary">
-              Mark returned
-            </Button>
+            <SubmitButton variant="secondary">Mark returned</SubmitButton>
             <SavedBadge show={savedSection === "return"} />
           </form>
         </div>

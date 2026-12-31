@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
-import { Card, Field, Input, Button, Table, Th, Td, PageHeader, LinkButton } from "@/components/ui";
+import { Card, Field, Input, Table, Th, Td, PageHeader, LinkButton } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import { requireOwnerPage } from "@/lib/require-owner";
 import { isLeaseActiveOn } from "@/lib/rent-reminders";
 import {
@@ -246,7 +247,7 @@ export default async function EditFinancialsPage({
               </tbody>
             </Table>
             <div className="mt-4 flex gap-2 p-4 pt-0">
-              <Button type="submit">Save</Button>
+              <SubmitButton>Save</SubmitButton>
               <LinkButton href={`/financials?month=${monthIso}`} variant="secondary">
                 Cancel
               </LinkButton>
@@ -320,7 +321,7 @@ export default async function EditFinancialsPage({
               </div>
             ))}
             <div className="flex gap-2 pt-2">
-              <Button type="submit">Save</Button>
+              <SubmitButton>Save</SubmitButton>
               <LinkButton href={`/financials?month=${monthIso}`} variant="secondary">
                 Cancel
               </LinkButton>

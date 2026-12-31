@@ -1,4 +1,5 @@
-import { Card, Field, Input, Button, LinkButton } from "@/components/ui";
+import { Card, Field, Input, LinkButton } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 
 export function ProjectForm({
   action,
@@ -87,7 +88,7 @@ export function ProjectForm({
           </Field>
         </div>
         <div className="flex gap-2 pt-2">
-          <Button type="submit">Save</Button>
+          <SubmitButton>Save</SubmitButton>
           <LinkButton href="/projects" variant="secondary">
             Cancel
           </LinkButton>

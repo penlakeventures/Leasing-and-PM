@@ -1,4 +1,5 @@
-import { Card, Button, LinkButton, Field, Input, SavedBadge } from "@/components/ui";
+import { Card, LinkButton, Field, Input, SavedBadge } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import { getActiveConnection } from "@/lib/dropbox";
 import {
   disconnectDropbox,
@@ -46,9 +47,7 @@ export default async function DropboxSettingsPage({
                   Reconnect / switch account
                 </LinkButton>
                 <form action={disconnectDropbox}>
-                  <Button type="submit" variant="danger">
-                    Disconnect
-                  </Button>
+                  <SubmitButton variant="danger">Disconnect</SubmitButton>
                 </form>
               </div>
             </div>
@@ -62,9 +61,9 @@ export default async function DropboxSettingsPage({
                 file yet and fills that in — safe to run more than once.
               </p>
               <form action={backfillDocumentFolders}>
-                <Button type="submit" variant="secondary">
+                <SubmitButton variant="secondary" pendingText="Finding…">
                   Find documents for existing leases
-                </Button>
+                </SubmitButton>
               </form>
             </div>
 
@@ -79,9 +78,9 @@ export default async function DropboxSettingsPage({
                 ended aren&apos;t covered by this yet.
               </p>
               <form action={backfillActiveLeaseFoldersFromStructure}>
-                <Button type="submit" variant="secondary">
+                <SubmitButton variant="secondary" pendingText="Matching…">
                   Match active leases to their Dropbox folders
-                </Button>
+                </SubmitButton>
               </form>
             </div>
 
@@ -101,9 +100,7 @@ export default async function DropboxSettingsPage({
                   required
                   className="min-w-0 flex-1 rounded-md border border-neutral-300 px-3 py-1.5 text-sm"
                 />
-                <Button type="submit" variant="secondary">
-                  Check this link
-                </Button>
+                <SubmitButton variant="secondary">Check this link</SubmitButton>
               </form>
             </div>
 
@@ -123,7 +120,7 @@ export default async function DropboxSettingsPage({
                 />
               </Field>
               <div className="flex items-center gap-3">
-                <Button type="submit">Save</Button>
+                <SubmitButton>Save</SubmitButton>
                 <SavedBadge show={saved === "1"} />
               </div>
             </form>

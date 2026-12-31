@@ -1,4 +1,5 @@
-import { Card, Field, Input, Select, Textarea, Button, LinkButton } from "@/components/ui";
+import { Card, Field, Input, Select, Textarea, LinkButton } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 
 export function TicketForm({
   action,
@@ -95,7 +96,7 @@ export function TicketForm({
           <Textarea id="description" name="description" required defaultValue={defaultValues?.description} />
         </Field>
         <div className="flex gap-2 pt-2">
-          <Button type="submit">Save</Button>
+          <SubmitButton>Save</SubmitButton>
           <LinkButton href="/tickets" variant="secondary">
             Cancel
           </LinkButton>

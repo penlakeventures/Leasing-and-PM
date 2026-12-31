@@ -1,4 +1,5 @@
-import { Card, Field, Input, Button, SavedBadge } from "@/components/ui";
+import { Card, Field, Input, SavedBadge } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import { getSigningSettings, upsertSigningSettings } from "@/lib/actions/signing-settings";
 import { getSigningWebhookUrl } from "@/lib/dropbox-sign";
 
@@ -122,7 +123,7 @@ export default async function SigningSettingsPage({
             />
           </Field>
           <div className="flex items-center gap-3 sm:col-span-2">
-            <Button type="submit">Save</Button>
+            <SubmitButton>Save</SubmitButton>
             <SavedBadge show={saved === "1"} />
           </div>
         </form>

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Card, Field, Input, Select, Textarea, Button, LinkButton, SavedBadge } from "@/components/ui";
+import { Card, Field, Input, Select, Textarea, LinkButton, SavedBadge } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import { NewTenantFields } from "@/components/new-tenant-fields";
 
 export function LeaseForm({
@@ -282,10 +283,10 @@ export function LeaseForm({
 
         <div className="flex gap-2 pt-2">
           {renewalOf ? (
-            <Button type="submit">Send renewal for signature</Button>
+            <SubmitButton pendingText="Sending…">Send renewal for signature</SubmitButton>
           ) : (
             <>
-              <Button type="submit">Save</Button>
+              <SubmitButton>Save</SubmitButton>
               <LinkButton href="/leases" variant="secondary">
                 Cancel
               </LinkButton>

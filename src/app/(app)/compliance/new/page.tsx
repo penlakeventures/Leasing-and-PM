@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
-import { PageHeader, Card, Field, Input, Select, Button, LinkButton } from "@/components/ui";
+import { PageHeader, Card, Field, Input, Select, LinkButton } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import { createComplianceRecord } from "@/lib/actions/compliance";
 
 export default async function NewComplianceRecordPage({
@@ -61,7 +62,7 @@ export default async function NewComplianceRecordPage({
             </Field>
           </div>
           <div className="flex gap-2 pt-2">
-            <Button type="submit">Create snapshot</Button>
+            <SubmitButton>Create snapshot</SubmitButton>
             <LinkButton href="/compliance" variant="secondary">
               Cancel
             </LinkButton>

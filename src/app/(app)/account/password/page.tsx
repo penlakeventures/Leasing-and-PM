@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { changePassword } from "@/lib/actions/account";
-import { PageHeader, Card, Field, Input, Button } from "@/components/ui";
+import { PageHeader, Card, Field, Input } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 
 export default async function ChangePasswordPage({
   searchParams,
@@ -65,7 +66,7 @@ export default async function ChangePasswordPage({
               required
             />
           </Field>
-          <Button type="submit">Update password</Button>
+          <SubmitButton>Update password</SubmitButton>
         </form>
       </Card>
     </div>

@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { notFound } from "next/navigation";
-import { PageHeader, Card, Button, Table, Th, Td, Badge } from "@/components/ui";
+import { PageHeader, Card, Table, Th, Td, Badge } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import { UnitForm } from "@/components/unit-form";
 import { updateUnit } from "@/lib/actions/units";
 import { resolveTicket } from "@/lib/actions/tickets";
@@ -145,9 +146,7 @@ export default async function UnitDetailPage({
                   <Td>
                     {t.status !== "RESOLVED" && (
                       <form action={resolveTicket.bind(null, t.id)}>
-                        <Button type="submit" variant="secondary">
-                          Mark complete
-                        </Button>
+                        <SubmitButton variant="secondary">Mark complete</SubmitButton>
                       </form>
                     )}
                   </Td>

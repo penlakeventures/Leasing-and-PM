@@ -1,4 +1,5 @@
-import { Card, Field, Input, Select, Button, LinkButton, SavedBadge } from "@/components/ui";
+import { Card, Field, Input, Select, LinkButton, SavedBadge } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 
 export function UnitForm({
   action,
@@ -120,7 +121,7 @@ export function UnitForm({
           </Field>
         </div>
         <div className="flex items-center gap-2 pt-2">
-          <Button type="submit">Save</Button>
+          <SubmitButton>Save</SubmitButton>
           <SavedBadge show={saved} />
           <LinkButton
             href={

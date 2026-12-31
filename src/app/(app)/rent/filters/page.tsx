@@ -6,12 +6,12 @@ import {
   Th,
   Td,
   Input,
-  Button,
   Badge,
   PageHeader,
   LinkButton,
   SavedBadge,
 } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import { requireOwnerPage } from "@/lib/require-owner";
 import { isLeaseActiveOn } from "@/lib/rent-reminders";
 import { logFilterReplacements, deleteFilterReplacement } from "@/lib/actions/filter-replacements";
@@ -184,7 +184,7 @@ export default async function FilterReplacementsPage({
               </tbody>
             </Table>
             <div className="mt-4 flex items-center gap-3 p-4 pt-0">
-              <Button type="submit">Log replacements</Button>
+              <SubmitButton>Log replacements</SubmitButton>
               <SavedBadge show={saved === "1"} />
             </div>
           </form>

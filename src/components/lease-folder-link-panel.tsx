@@ -1,4 +1,5 @@
-import { Card, Button, Field, Input, Select, SavedBadge } from "@/components/ui";
+import { Card, Field, Input, Select, SavedBadge } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 
 // Lets staff point a lease at the Dropbox folder its documents actually
 // live in — e.g. a folder staff set up and named themselves, when the
@@ -66,9 +67,7 @@ export function LeaseFolderLinkPanel({
           <Input id="sharedLinkUrl" name="sharedLinkUrl" type="url" placeholder="https://www.dropbox.com/..." />
         </Field>
 
-        <Button type="submit" variant="secondary">
-          Link folder
-        </Button>
+        <SubmitButton variant="secondary">Link folder</SubmitButton>
       </form>
     </Card>
   );

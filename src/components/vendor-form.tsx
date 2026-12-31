@@ -1,4 +1,5 @@
-import { Card, Field, Input, Textarea, Button, LinkButton } from "@/components/ui";
+import { Card, Field, Input, Textarea, LinkButton } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 
 export function VendorForm({
   action,
@@ -51,7 +52,7 @@ export function VendorForm({
           </div>
         </div>
         <div className="flex gap-2 pt-2">
-          <Button type="submit">Save</Button>
+          <SubmitButton>Save</SubmitButton>
           <LinkButton href="/vendors" variant="secondary">
             Cancel
           </LinkButton>

@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
-import { Card, Field, Input, Button, PageHeader, LinkButton, SavedBadge } from "@/components/ui";
+import { Card, Field, Input, PageHeader, LinkButton, SavedBadge } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import { requireOwnerPage } from "@/lib/require-owner";
 import { FIXED_EXPENSE_CATEGORIES, monthStart, formatMonth } from "@/lib/finance";
 import {
@@ -92,7 +93,7 @@ export default async function SnapshotPage({
             />
           </Field>
           <div className="flex gap-2 pt-2 sm:col-span-3">
-            <Button type="submit">Save</Button>
+            <SubmitButton>Save</SubmitButton>
             <LinkButton href={`/financials?month=${monthIso}`} variant="secondary">
               Cancel
             </LinkButton>
@@ -150,9 +151,7 @@ export default async function SnapshotPage({
                   <Field label="Starting month" htmlFor={`effectiveFrom-${c.key}`}>
                     <Input id={`effectiveFrom-${c.key}`} name="effectiveFrom" type="month" required />
                   </Field>
-                  <Button type="submit" variant="secondary">
-                    Add
-                  </Button>
+                  <SubmitButton variant="secondary">Add</SubmitButton>
                   <SavedBadge show={saved === "1" && savedCategory === c.key} />
                 </form>
               </div>

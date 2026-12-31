@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
-import { PageHeader, Button } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import { TicketForm } from "@/components/ticket-form";
 import { TicketAttachments } from "@/components/ticket-attachments";
 import { updateTicket, resolveTicket } from "@/lib/actions/tickets";
@@ -37,7 +38,7 @@ export default async function TicketDetailPage({
         action={
           ticket.status !== "RESOLVED" && (
             <form action={resolveTicket.bind(null, id)}>
-              <Button type="submit">Mark complete</Button>
+              <SubmitButton>Mark complete</SubmitButton>
             </form>
           )
         }

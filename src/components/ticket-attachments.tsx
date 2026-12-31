@@ -1,4 +1,5 @@
-import { Card, Button } from "@/components/ui";
+import { Card } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import { FileTypeIcon } from "@/components/lease-documents";
 import { uploadTicketAttachment, deleteTicketAttachment } from "@/lib/actions/ticket-attachments";
 
@@ -87,7 +88,7 @@ export function TicketAttachments({
           required
           className="block text-sm text-neutral-700 file:mr-3 file:rounded-md file:border-0 file:bg-neutral-900 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-white hover:file:bg-neutral-800"
         />
-        <Button type="submit">Upload</Button>
+        <SubmitButton pendingText="Uploading…">Upload</SubmitButton>
         <p className="w-full text-xs text-neutral-500">Files up to 50 MB.</p>
       </form>
     </Card>

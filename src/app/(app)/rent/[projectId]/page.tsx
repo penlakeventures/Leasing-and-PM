@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import {
   Card,
   Input,
-  Button,
   Table,
   Th,
   Td,
@@ -13,6 +12,7 @@ import {
   LinkButton,
   SavedBadge,
 } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import { ensureCurrentPeriodPayments, isLeaseActiveOn, currentRentPeriod } from "@/lib/rent-reminders";
 import { recordMonthlyRent } from "@/lib/actions/rent-payments";
 import { monthStart, shiftMonth, formatMonth } from "@/lib/finance";
@@ -186,7 +186,7 @@ export default async function ProjectRentPage({
                   own needed. Saves a scroll back up/down on a long project's
                   list when the unit you're entering is near the top. */}
               <div className="mb-4 flex items-center gap-3">
-                <Button type="submit">Save rents</Button>
+                <SubmitButton>Save rents</SubmitButton>
                 <SavedBadge show={saved === "1"} />
               </div>
               <Table>
@@ -341,7 +341,7 @@ export default async function ProjectRentPage({
               </Table>
               </div>
               <div className="mt-4 flex items-center gap-3">
-                <Button type="submit">Save rents</Button>
+                <SubmitButton>Save rents</SubmitButton>
                 <SavedBadge show={saved === "1"} />
               </div>
             </form>

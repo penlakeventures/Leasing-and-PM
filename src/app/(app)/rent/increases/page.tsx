@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import { prisma } from "@/lib/prisma";
-import { Card, Table, Th, Td, Input, Button, Badge, PageHeader, LinkButton, SavedBadge } from "@/components/ui";
+import { Card, Table, Th, Td, Input, Badge, PageHeader, LinkButton, SavedBadge } from "@/components/ui";
+import { SubmitButton } from "@/components/submit-button";
 import { requireOwnerPage } from "@/lib/require-owner";
 import { checkRentEscalation } from "@/lib/rules";
 import { RENT_INCREASE_EXEMPT_PROJECTS } from "@/lib/finance";
@@ -197,7 +198,7 @@ export default async function RentIncreasesPage({
             </tbody>
           </Table>
           <div className="mt-4 flex items-center gap-3 p-4 pt-0">
-            <Button type="submit">Save</Button>
+            <SubmitButton>Save</SubmitButton>
             <SavedBadge show={saved === "1"} />
           </div>
         </form>
