@@ -19,6 +19,34 @@ export function currentRentPeriod(asOf: Date = new Date()): Date {
   return new Date(Date.UTC(year, month - 1, 1));
 }
 
+// Starting the 15th of each month, staff are normally already done
+// collecting that month's rent (most of it is in within the first few
+// days) and have moved on to next month's — so the Rent screens should
+// default to showing next month from then on, instead of landing on a
+// month that's basically finished and making "click Next" a routine
+// extra step. Purely a display default: which month a page lands on
+// with no explicit ?month=, and where the "hasn't started yet" banner's
+// boundary sits. Charge creation (ensureCurrentPeriodPayments) and the
+// future-charge cleanup intentionally keep using currentRentPeriod's
+// real calendar month instead — rolling that over too would start
+// auto-creating next month's charge for every lease in the portfolio
+// two weeks early, which is exactly the bug that function's own
+// comment already warns about.
+const ROLLOVER_DAY = 15;
+
+export function defaultRentPeriod(asOf: Date = new Date()): Date {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: RENT_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(asOf);
+  const year = Number(parts.find((p) => p.type === "year")!.value);
+  const month = Number(parts.find((p) => p.type === "month")!.value);
+  const day = Number(parts.find((p) => p.type === "day")!.value);
+  return day >= ROLLOVER_DAY ? new Date(Date.UTC(year, month, 1)) : new Date(Date.UTC(year, month - 1, 1));
+}
+
 // Exported for the Rent entry screen, which needs the same definition to
 // tell an active lease apart from one that's expired or hasn't started.
 export function isLeaseActiveOn(

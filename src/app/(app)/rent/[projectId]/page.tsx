@@ -13,7 +13,7 @@ import {
   SavedBadge,
 } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
-import { ensureCurrentPeriodPayments, isLeaseActiveOn, currentRentPeriod } from "@/lib/rent-reminders";
+import { ensureCurrentPeriodPayments, isLeaseActiveOn, defaultRentPeriod } from "@/lib/rent-reminders";
 import { recordMonthlyRent } from "@/lib/actions/rent-payments";
 import { monthStart, shiftMonth, formatMonth } from "@/lib/finance";
 import { requireOwnerPage } from "@/lib/require-owner";
@@ -36,7 +36,7 @@ export default async function ProjectRentPage({
 
   const { projectId } = await params;
   const { month: monthParam, saved } = await searchParams;
-  const month = monthParam ? monthStart(new Date(monthParam)) : monthStart();
+  const month = monthParam ? monthStart(new Date(monthParam)) : defaultRentPeriod();
   const monthIso = month.toISOString();
 
   const project = await prisma.projectEntity.findUnique({ where: { id: projectId } });
@@ -52,7 +52,11 @@ export default async function ProjectRentPage({
   // banner below calls it out. No charge is auto-created for a future
   // month the way the current one is (see ensureCurrentPeriodPayments);
   // one is only created for a unit actually saved with something entered.
-  const isFutureMonth = month.getTime() > currentRentPeriod().getTime();
+  // Compared against defaultRentPeriod (which itself rolls over to next
+  // month from the 15th on), not the real calendar month, so once this
+  // screen's own default has moved on to next month, that's treated as
+  // the normal month to be working in rather than flagged "early."
+  const isFutureMonth = month.getTime() > defaultRentPeriod().getTime();
 
   // Guarantees this period's charges exist for every lease in this
   // project active that month, even if nobody's opened the main Rent page

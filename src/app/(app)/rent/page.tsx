@@ -3,9 +3,9 @@ import { Card, Table, Th, Td, Badge, EmptyState, LinkButton } from "@/components
 import { SubmitLink } from "@/components/submit-link";
 import { markRentPaid, markRentUnpaid, markAllRentPaidForPeriod } from "@/lib/actions/rent-payments";
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
-import { ensureCurrentPeriodPayments, removeEmptyFutureCharges } from "@/lib/rent-reminders";
+import { ensureCurrentPeriodPayments, removeEmptyFutureCharges, defaultRentPeriod } from "@/lib/rent-reminders";
 import { isRentOverdue } from "@/lib/rules";
-import { monthStart, formatMonth } from "@/lib/finance";
+import { formatMonth } from "@/lib/finance";
 import { requireOwnerPage } from "@/lib/require-owner";
 import Link from "next/link";
 
@@ -28,7 +28,7 @@ export default async function RentPage({
   await removeEmptyFutureCharges();
 
   const projects = await prisma.projectEntity.findMany({ orderBy: { displayOrder: "asc" } });
-  const currentPeriodIso = monthStart().toISOString();
+  const currentPeriodIso = defaultRentPeriod().toISOString();
 
   const allPayments = await prisma.rentPayment.findMany({
     orderBy: [
@@ -85,7 +85,7 @@ export default async function RentPage({
 
       <div>
         <p className="mb-3 text-sm font-medium text-neutral-700">
-          Record this month&apos;s rent, by project — {formatMonth(monthStart())}
+          Record this month&apos;s rent, by project — {formatMonth(defaultRentPeriod())}
         </p>
         <Table>
           <thead>
