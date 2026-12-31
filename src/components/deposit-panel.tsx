@@ -132,30 +132,36 @@ export function DepositPanel({
             {(Number(deposit.amount) - totalDeductions).toFixed(2)}
           </p>
 
-          <form action={addDeductionWithId} className="flex items-end gap-3">
-            <Field label="Description" htmlFor="description">
-              <Input id="description" name="description" required />
-            </Field>
-            <Field label="Amount" htmlFor="deduction-amount">
-              <Input
-                id="deduction-amount"
-                name="amount"
-                type="number"
-                step="0.01"
-                min={0}
-                required
-              />
-            </Field>
-            <SubmitButton variant="secondary">Add</SubmitButton>
-          </form>
+          {!deposit.dateReturned && (
+            <form action={addDeductionWithId} className="flex items-end gap-3">
+              <Field label="Description" htmlFor="description">
+                <Input id="description" name="description" required />
+              </Field>
+              <Field label="Amount" htmlFor="deduction-amount">
+                <Input
+                  id="deduction-amount"
+                  name="amount"
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  required
+                />
+              </Field>
+              <SubmitButton variant="secondary">Add</SubmitButton>
+            </form>
+          )}
 
           {deposit.dateReturned ? (
             // Marking a deposit returned closes out the deposit for good —
             // once it's done there's no reason to go back in and submit
-            // it again, so the form is replaced with a plain record of
-            // when it happened instead of staying open to re-submit.
+            // a deduction or the return itself again, so both forms are
+            // replaced with a plain record of what happened instead of
+            // staying open to re-submit.
             <div className="flex items-center gap-3">
-              <Badge tone="neutral">Returned {deposit.dateReturned.toLocaleDateString()}</Badge>
+              <Badge tone="neutral">
+                Returned {deposit.dateReturned.toLocaleDateString()} — $
+                {(Number(deposit.amount) - totalDeductions).toFixed(2)}
+              </Badge>
               <SavedBadge show={savedSection === "return"} />
             </div>
           ) : (

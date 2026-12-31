@@ -88,6 +88,10 @@ export async function addDeduction(leaseId: string, formData: FormData) {
     where: { leaseId },
   });
   if (!deposit) redirect(`/leases/${leaseId}`);
+  // Same one-way rule as returnDeposit: once a deposit's been returned
+  // there's nothing left to deduct from, so this is the server-side half
+  // of the form no longer being there to submit.
+  if (deposit!.dateReturned) redirect(`/leases/${leaseId}`);
 
   const description = (formData.get("description") as string).trim();
   const amount = Number(formData.get("amount"));
