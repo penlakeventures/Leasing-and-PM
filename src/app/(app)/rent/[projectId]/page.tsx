@@ -180,6 +180,15 @@ export default async function ProjectRentPage({
                 over into the next month's view instead of resetting. */}
             <form action={recordWithId} key={monthIso}>
               <div className="min-w-0">
+              {/* Same submit button as the one below the table, just also up
+                  here — a plain second type="submit" button inside the same
+                  form, so either one saves the whole thing with no JS of its
+                  own needed. Saves a scroll back up/down on a long project's
+                  list when the unit you're entering is near the top. */}
+              <div className="mb-4 flex items-center gap-3">
+                <Button type="submit">Save rents</Button>
+                <SavedBadge show={saved === "1"} />
+              </div>
               <Table>
                 <thead>
                   <tr>
