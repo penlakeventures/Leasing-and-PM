@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import { Card, Field, Input, PageHeader, LinkButton, SavedBadge } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
+import { SubmitLink } from "@/components/submit-link";
 import { requireOwnerPage } from "@/lib/require-owner";
 import { FIXED_EXPENSE_CATEGORIES, monthStart, formatMonth } from "@/lib/finance";
 import {
@@ -130,9 +131,9 @@ export default async function SnapshotPage({
                           {money(Number(r.amount))} starting {formatMonth(r.effectiveFrom)}
                         </span>
                         <form action={deleteFixedExpenseRate.bind(null, projectId, monthIso, r.id)}>
-                          <button type="submit" className="text-xs text-neutral-500 underline">
+                          <SubmitLink pendingText="Removing…" className="text-xs text-neutral-500 underline">
                             Remove
-                          </button>
+                          </SubmitLink>
                         </form>
                       </li>
                     ))}

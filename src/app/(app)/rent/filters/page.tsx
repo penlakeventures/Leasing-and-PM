@@ -12,6 +12,7 @@ import {
   SavedBadge,
 } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
+import { SubmitLink } from "@/components/submit-link";
 import { requireOwnerPage } from "@/lib/require-owner";
 import { isLeaseActiveOn } from "@/lib/rent-reminders";
 import { logFilterReplacements, deleteFilterReplacement } from "@/lib/actions/filter-replacements";
@@ -271,9 +272,7 @@ export default async function FilterReplacementsPage({
                       <Td>{money(Number(r.amount))}</Td>
                       <Td>
                         <form action={deleteFilterReplacement.bind(null, r.id)}>
-                          <button type="submit" className="text-sm text-neutral-600 underline">
-                            Remove
-                          </button>
+                          <SubmitLink pendingText="Removing…">Remove</SubmitLink>
                         </form>
                       </Td>
                     </tr>

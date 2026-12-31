@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { Card, Table, Th, Td, Badge, EmptyState, LinkButton } from "@/components/ui";
+import { SubmitLink } from "@/components/submit-link";
 import { markRentPaid, markRentUnpaid, markAllRentPaidForPeriod } from "@/lib/actions/rent-payments";
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { ensureCurrentPeriodPayments, removeEmptyFutureCharges } from "@/lib/rent-reminders";
@@ -207,9 +208,7 @@ export default async function RentPage({
                 </Td>
                 <Td>
                   <form action={p.paidDate ? markUnpaidWithId : markPaidWithId}>
-                    <button type="submit" className="text-sm text-neutral-600 underline">
-                      {p.paidDate ? "Undo" : "Mark paid"}
-                    </button>
+                    <SubmitLink>{p.paidDate ? "Undo" : "Mark paid"}</SubmitLink>
                   </form>
                 </Td>
               </tr>

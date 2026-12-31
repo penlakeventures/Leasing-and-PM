@@ -1,5 +1,6 @@
 import { Card } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
+import { SubmitLink } from "@/components/submit-link";
 import { FileTypeIcon } from "@/components/lease-documents";
 import { uploadTicketAttachment, deleteTicketAttachment } from "@/lib/actions/ticket-attachments";
 
@@ -71,9 +72,9 @@ export function TicketAttachments({
                     Download
                   </a>
                   <form action={deleteTicketAttachment.bind(null, ticketId, a.id)}>
-                    <button type="submit" className="text-neutral-600 underline">
+                    <SubmitLink pendingText="Removing…" className="text-neutral-600 underline">
                       Remove
-                    </button>
+                    </SubmitLink>
                   </form>
                 </span>
               </div>

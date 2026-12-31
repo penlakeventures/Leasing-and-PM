@@ -19,6 +19,7 @@ import {
   SavedBadge,
 } from "@/components/ui";
 import { SubmitButton } from "@/components/submit-button";
+import { SubmitLink } from "@/components/submit-link";
 
 export default async function StaffPage({
   searchParams,
@@ -147,12 +148,9 @@ export default async function StaffPage({
                         </Badge>
                         {!isSelf && (
                           <form action={setStaffActive.bind(null, u.id, !u.active)}>
-                            <button
-                              type="submit"
-                              className="text-xs text-neutral-600 underline"
-                            >
+                            <SubmitLink className="text-xs text-neutral-600 underline">
                               {u.active ? "Deactivate" : "Reactivate"}
-                            </button>
+                            </SubmitLink>
                           </form>
                         )}
                       </div>
@@ -167,12 +165,9 @@ export default async function StaffPage({
                     <Td>
                       {!isSelf && (
                         <form action={resetStaffPassword.bind(null, u.id)}>
-                          <button
-                            type="submit"
-                            className="text-xs text-neutral-600 underline"
-                          >
+                          <SubmitLink pendingText="Resetting…" className="text-xs text-neutral-600 underline">
                             Reset password
-                          </button>
+                          </SubmitLink>
                         </form>
                       )}
                     </Td>
