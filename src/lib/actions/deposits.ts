@@ -68,6 +68,11 @@ export async function returnDeposit(leaseId: string, formData: FormData) {
     where: { leaseId },
   });
   if (!deposit) redirect(`/leases/${leaseId}`);
+  // One-way: marking a deposit returned closes it out for good, same as
+  // the form itself no longer being there to resubmit once that's
+  // happened — this is the server-side half of that, in case the request
+  // ever reaches here some other way.
+  if (deposit.dateReturned) redirect(`/leases/${leaseId}`);
 
   await prisma.securityDeposit.update({
     where: { leaseId },

@@ -149,22 +149,24 @@ export function DepositPanel({
             <SubmitButton variant="secondary">Add</SubmitButton>
           </form>
 
-          <form action={returnWithId} className="flex items-end gap-3">
-            <Field label="Date returned" htmlFor="dateReturned">
-              <Input
-                id="dateReturned"
-                name="dateReturned"
-                type="date"
-                defaultValue={
-                  deposit.dateReturned
-                    ? deposit.dateReturned.toISOString().slice(0, 10)
-                    : ""
-                }
-              />
-            </Field>
-            <SubmitButton variant="secondary">Mark returned</SubmitButton>
-            <SavedBadge show={savedSection === "return"} />
-          </form>
+          {deposit.dateReturned ? (
+            // Marking a deposit returned closes out the deposit for good —
+            // once it's done there's no reason to go back in and submit
+            // it again, so the form is replaced with a plain record of
+            // when it happened instead of staying open to re-submit.
+            <div className="flex items-center gap-3">
+              <Badge tone="neutral">Returned {deposit.dateReturned.toLocaleDateString()}</Badge>
+              <SavedBadge show={savedSection === "return"} />
+            </div>
+          ) : (
+            <form action={returnWithId} className="flex items-end gap-3">
+              <Field label="Date returned" htmlFor="dateReturned">
+                <Input id="dateReturned" name="dateReturned" type="date" />
+              </Field>
+              <SubmitButton variant="secondary">Mark returned</SubmitButton>
+              <SavedBadge show={savedSection === "return"} />
+            </form>
+          )}
         </div>
       )}
     </Card>
