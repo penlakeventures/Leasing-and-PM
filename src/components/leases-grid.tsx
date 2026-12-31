@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { updateLeaseNotes } from "@/lib/actions/leases";
+import { useHoverClose } from "@/lib/use-hover-close";
 
 export type LeaseRow = {
   id: string;
@@ -93,14 +94,9 @@ function FilterDropdown({
 }) {
   const allSelected = selected === null || selected.size === options.length;
   const detailsRef = useRef<HTMLDetailsElement>(null);
+  const hoverClose = useHoverClose(detailsRef);
   return (
-    <details
-      ref={detailsRef}
-      className="relative inline-block"
-      onMouseLeave={() => {
-        if (detailsRef.current) detailsRef.current.open = false;
-      }}
-    >
+    <details ref={detailsRef} className="relative inline-block" {...hoverClose}>
       <summary
         className={`ml-1 cursor-pointer list-none rounded px-1 text-xs [&::-webkit-details-marker]:hidden ${
           allSelected ? "text-neutral-400" : "text-blue-600"

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRef } from "react";
+import { useHoverClose } from "@/lib/use-hover-close";
 
 // The five settings tabs staff rarely need — tucked into a dropdown near
 // the account controls instead of taking up space in the main Nav row
@@ -21,14 +22,9 @@ function AttentionDot() {
 
 export function SettingsMenu({ missingCpiRate }: { missingCpiRate: boolean }) {
   const detailsRef = useRef<HTMLDetailsElement>(null);
+  const hoverClose = useHoverClose(detailsRef);
   return (
-    <details
-      ref={detailsRef}
-      className="relative"
-      onMouseLeave={() => {
-        if (detailsRef.current) detailsRef.current.open = false;
-      }}
-    >
+    <details ref={detailsRef} className="relative" {...hoverClose}>
       <summary className="cursor-pointer list-none rounded-md px-3 py-1.5 text-sm font-medium text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 [&::-webkit-details-marker]:hidden">
         Settings ▾
         {missingCpiRate && <AttentionDot />}
