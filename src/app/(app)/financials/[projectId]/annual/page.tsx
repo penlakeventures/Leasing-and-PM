@@ -49,6 +49,7 @@ export default async function AnnualReportPage({
     unitExpenses,
     projectExpenses,
     filterFees,
+    wasteFees,
     depositRetentions,
     deposits,
     fixedRates,
@@ -77,6 +78,10 @@ export default async function AnnualReportPage({
       where: { projectEntityId: projectId, month: { gte: fyStart, lt: fyEndExclusive } },
     }),
     prisma.filterFee.findMany({
+      where: { unit: { projectEntityId: projectId }, month: { gte: fyStart, lt: fyEndExclusive } },
+      include: { unit: true },
+    }),
+    prisma.wasteRecyclingFee.findMany({
       where: { unit: { projectEntityId: projectId }, month: { gte: fyStart, lt: fyEndExclusive } },
       include: { unit: true },
     }),
@@ -175,6 +180,20 @@ export default async function AnnualReportPage({
     filterFeeUnitLabel.set(f.unitId, f.unit.unitNumber);
   }
 
+  // wasteFee[unitId][monthKey] = amount — same sparse-rows idea as
+  // filterFee above, for Shaganappi31's waste/recycling contribution
+  // (see WASTE_RECYCLING_FEE_PROJECTS); naturally empty for every other
+  // project, so no project-name check is needed here.
+  const wasteFee = new Map<string, Map<string, number>>();
+  const wasteFeeUnitLabel = new Map<string, string>();
+  for (const f of wasteFees) {
+    const key = monthKey(f.month);
+    const byMonth = wasteFee.get(f.unitId) ?? new Map<string, number>();
+    byMonth.set(key, Number(f.amount));
+    wasteFee.set(f.unitId, byMonth);
+    wasteFeeUnitLabel.set(f.unitId, f.unit.unitNumber);
+  }
+
   // depositRetention[unitId][monthKey] = amount — same sparse-rows idea as
   // filterFee above; also an income stream, for the same reason (the net
   // amount transferred to the operating account, not the tenant's cash).
@@ -209,11 +228,12 @@ export default async function AnnualReportPage({
   const totalIncomeByMonth = monthKeys.map((key) => {
     const rentTotal = units.reduce((s, u) => s + (income.get(u.id)?.get(key) ?? 0), 0);
     const filterFeeTotal = units.reduce((s, u) => s + (filterFee.get(u.id)?.get(key) ?? 0), 0);
+    const wasteFeeTotal = units.reduce((s, u) => s + (wasteFee.get(u.id)?.get(key) ?? 0), 0);
     const depositRetentionTotal = units.reduce(
       (s, u) => s + (depositRetention.get(u.id)?.get(key) ?? 0),
       0,
     );
-    return rentTotal + filterFeeTotal + depositRetentionTotal + (otherIncome.get(key) ?? 0);
+    return rentTotal + filterFeeTotal + wasteFeeTotal + depositRetentionTotal + (otherIncome.get(key) ?? 0);
   });
   const totalExpenseByMonth = months.map((m, i) => {
     const key = monthKeys[i];
@@ -241,6 +261,7 @@ export default async function AnnualReportPage({
 
   const utilityUnitIds = [...utility.keys()];
   const filterFeeUnitIds = [...filterFee.keys()];
+  const wasteFeeUnitIds = [...wasteFee.keys()];
   const depositRetentionUnitIds = [...depositRetention.keys()];
 
   return (
@@ -301,6 +322,24 @@ export default async function AnnualReportPage({
                     <Td className="pl-12">{filterFeeUnitLabel.get(unitId)}</Td>
                     {monthKeys.map((key) => (
                       <Td key={key}>{money(filterFee.get(unitId)?.get(key) ?? 0)}</Td>
+                    ))}
+                  </tr>
+                ))}
+              </>
+            )}
+            {wasteFeeUnitIds.length > 0 && (
+              <>
+                <tr>
+                  <Td className="pl-6 font-medium">Waste/recycling contributions</Td>
+                  {months.map((m) => (
+                    <Td key={monthKey(m) + "wastefee"} />
+                  ))}
+                </tr>
+                {wasteFeeUnitIds.map((unitId) => (
+                  <tr key={unitId}>
+                    <Td className="pl-12">{wasteFeeUnitLabel.get(unitId)}</Td>
+                    {monthKeys.map((key) => (
+                      <Td key={key}>{money(wasteFee.get(unitId)?.get(key) ?? 0)}</Td>
                     ))}
                   </tr>
                 ))}

@@ -92,12 +92,13 @@ async function adjustFuturePeriodPaid(leaseId: string, period: Date, delta: numb
 // Amount collected box means "nothing collected" and reverts that charge
 // to unpaid, even if it had been marked paid some other way before — this
 // screen is meant to be the record of what was actually collected, so a
-// correction here should stick. Filter fee and Security deposit retained
-// are keyed by the lease's unit + this period rather than the payment —
-// neither is "rent" in the Amount collected sense, even though both still
-// count as income (see DepositRetention's own comment in schema.prisma
-// for why that one does). Rent prepayment is keyed by the lease too — see
-// RentPrepayment's own comment in schema.prisma.
+// correction here should stick. Filter fee, Waste/recycling fee, and
+// Security deposit retained are keyed by the lease's unit + this period
+// rather than the payment — none of them is "rent" in the Amount
+// collected sense, even though all still count as income (see
+// DepositRetention's own comment in schema.prisma for why that one does).
+// Rent prepayment is keyed by the lease too — see RentPrepayment's own
+// comment in schema.prisma.
 export async function recordMonthlyRent(
   projectEntityId: string,
   monthIso: string,
@@ -152,6 +153,22 @@ export async function recordMonthlyRent(
         });
       } else {
         await prisma.filterFee.deleteMany({ where: { unitId, month } });
+      }
+
+      // Only ever present in the form for a unit in a
+      // WASTE_RECYCLING_FEE_PROJECTS project (see the page) — absent
+      // everywhere else, so this is a no-op for every other project
+      // without needing its own check here.
+      const wasteRaw = formData.get(`wasteFee-${leaseId}`) as string | null;
+      const waste = wasteRaw?.trim() ? Number(wasteRaw) : 0;
+      if (waste > 0) {
+        await prisma.wasteRecyclingFee.upsert({
+          where: { unitId_month: { unitId, month } },
+          create: { unitId, month, amount: waste },
+          update: { amount: waste },
+        });
+      } else {
+        await prisma.wasteRecyclingFee.deleteMany({ where: { unitId, month } });
       }
 
       const retainedRaw = formData.get(`depositRetained-${leaseId}`) as string | null;

@@ -15,7 +15,7 @@ import {
 import { SubmitButton } from "@/components/submit-button";
 import { ensureCurrentPeriodPayments, isLeaseActiveOn, defaultRentPeriod } from "@/lib/rent-reminders";
 import { recordMonthlyRent } from "@/lib/actions/rent-payments";
-import { monthStart, shiftMonth, formatMonth } from "@/lib/finance";
+import { monthStart, shiftMonth, formatMonth, WASTE_RECYCLING_FEE_PROJECTS } from "@/lib/finance";
 import { requireOwnerPage } from "@/lib/require-owner";
 import { NoEnterSubmit } from "@/components/no-enter-submit";
 import Link from "next/link";
@@ -41,6 +41,8 @@ export default async function ProjectRentPage({
 
   const project = await prisma.projectEntity.findUnique({ where: { id: projectId } });
   if (!project) notFound();
+
+  const showWasteFee = WASTE_RECYCLING_FEE_PROJECTS.includes(project.internalName);
 
   // Noon UTC on the 1st is safely inside the target calendar month in
   // every timezone, unlike the period marker itself (midnight UTC of the
@@ -96,6 +98,13 @@ export default async function ProjectRentPage({
   });
   const filterFeeByUnit = new Map(filterFees.map((f) => [f.unitId, Number(f.amount)]));
 
+  const wasteFees = showWasteFee
+    ? await prisma.wasteRecyclingFee.findMany({
+        where: { month, unitId: { in: units.map((u) => u.id) } },
+      })
+    : [];
+  const wasteFeeByUnit = new Map(wasteFees.map((f) => [f.unitId, Number(f.amount)]));
+
   const depositRetentions = await prisma.depositRetention.findMany({
     where: { month, unitId: { in: units.map((u) => u.id) } },
   });
@@ -128,7 +137,7 @@ export default async function ProjectRentPage({
       <p className="text-sm text-neutral-500">
         Type in what was actually collected for each unit this period, then save once. A
         recurring furnace-filter fee goes in its own Filter fee box, not folded into Amount
-        collected. Leaving a box blank or at $0 marks that charge unpaid (or clears that unit&apos;s
+        collected.{showWasteFee && " Same for the waste/recycling contribution, shown only for this project."} Leaving a box blank or at $0 marks that charge unpaid (or clears that unit&apos;s
         filter fee), even if it was recorded some other way before. Every unit in this project is
         listed, even one with no active lease this period — shown with $0 due and a Vacant or
         Lease expired status instead of disappearing from the list. Security deposit retained is
@@ -201,6 +210,7 @@ export default async function ProjectRentPage({
                     <Th>Amount due</Th>
                     <Th>Amount collected</Th>
                     <Th>Filter fee</Th>
+                    {showWasteFee && <Th>Waste/recycling</Th>}
                     <Th>Security deposit retained</Th>
                     <Th>Rent prepayment</Th>
                     <Th>Status</Th>
@@ -270,6 +280,27 @@ export default async function ProjectRentPage({
                             "—"
                           )}
                         </Td>
+                        {showWasteFee && (
+                          <Td>
+                            {r.activeLease ? (
+                              <Input
+                                name={`wasteFee-${r.activeLease.id}`}
+                                type="number"
+                                step="0.01"
+                                min={0}
+                                autoComplete="off"
+                                placeholder="$0"
+                                defaultValue={
+                                  wasteFeeByUnit.get(r.unit.id)
+                                    ? String(wasteFeeByUnit.get(r.unit.id))
+                                    : ""
+                                }
+                              />
+                            ) : (
+                              "—"
+                            )}
+                          </Td>
+                        )}
                         <Td>
                           {r.activeLease ? (
                             <Input

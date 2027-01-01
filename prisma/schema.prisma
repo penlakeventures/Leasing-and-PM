@@ -117,6 +117,7 @@ model Unit {
   depositRetentions    DepositRetention[]
   unitExpenses         UnitExpense[]
   annualRents          UnitAnnualRent[]
+  wasteRecyclingFees   WasteRecyclingFee[]
 
   @@index([projectEntityId])
   @@map("units")
@@ -553,6 +554,26 @@ model FilterFee {
   @@unique([unitId, month])
   @@index([month])
   @@map("filter_fees")
+}
+
+// A tenant's monthly contribution toward what the project is billed for
+// waste/recycling — same shape as FilterFee (a recurring per-unit
+// addition to rent, not folded into Amount collected), but entered only
+// for the one project whose tenants actually pay this (see
+// WASTE_RECYCLING_FEE_PROJECTS in finance.ts) rather than portfolio-wide
+// like the furnace-filter fee.
+model WasteRecyclingFee {
+  id        String   @id @default(cuid())
+  unitId    String
+  unit      Unit     @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  month     DateTime
+  amount    Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([unitId, month])
+  @@index([month])
+  @@map("waste_recycling_fees")
 }
 
 // One row per unit each time the handyman replaces its furnace filter,

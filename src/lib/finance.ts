@@ -127,3 +127,9 @@ export const VARIABLE_EXPENSE_CATEGORIES: { key: string; label: string }[] = [
 // Rent tab's "Rent increase history" report entirely, regardless of any
 // unit's own Market/Affordable flag.
 export const RENT_INCREASE_EXEMPT_PROJECTS = ["Killarney23", "Glenbrook30"];
+
+// Only Shaganappi31's tenants are billed a monthly contribution toward
+// the project's waste/recycling charges — the Rent tab's per-project
+// screen only shows that column for a project in this list, rather than
+// portfolio-wide like the furnace-filter fee.
+export const WASTE_RECYCLING_FEE_PROJECTS = ["Shaganappi31"];
