@@ -22,12 +22,18 @@ export function DepositPanel({
   deposit,
   monthlyRent,
   tenancyEndDate,
+  retainedViaRent,
   savedSection,
 }: {
   leaseId: string;
   deposit: Deposit;
   monthlyRent: number;
   tenancyEndDate: Date | null;
+  // Total Security deposit retained entered on the Rent tab's month-end
+  // screen during this lease's own tenancy — already counted as income
+  // there, so it's folded into Refundable here too instead of needing a
+  // matching deduction entered a second time by hand.
+  retainedViaRent: number;
   // "deposit" after Record/Update deposit saves, "return" after Mark
   // returned — undefined otherwise. Only one of this panel's forms saved
   // at a time, so the badge needs to land next to that one specifically.
@@ -44,6 +50,7 @@ export function DepositPanel({
 
   const totalDeductions =
     deposit?.deductions.reduce((sum, d) => sum + Number(d.amount), 0) ?? 0;
+  const refundable = deposit ? Number(deposit.amount) - totalDeductions - retainedViaRent : 0;
 
   return (
     <Card>
@@ -128,8 +135,14 @@ export function DepositPanel({
             ))}
           </ul>
           <p className="text-sm text-neutral-500">
-            Total deductions: ${totalDeductions.toFixed(2)} · Refundable: $
-            {(Number(deposit.amount) - totalDeductions).toFixed(2)}
+            Total deductions: ${totalDeductions.toFixed(2)}
+            {retainedViaRent > 0 && (
+              <>
+                {" "}
+                · Already retained via Rent screen: ${retainedViaRent.toFixed(2)}
+              </>
+            )}
+            {" "}· Refundable: ${refundable.toFixed(2)}
           </p>
 
           {!deposit.dateReturned && (
@@ -159,8 +172,7 @@ export function DepositPanel({
             // staying open to re-submit.
             <div className="flex items-center gap-3">
               <Badge tone="neutral">
-                Returned {deposit.dateReturned.toLocaleDateString()} — $
-                {(Number(deposit.amount) - totalDeductions).toFixed(2)}
+                Returned {deposit.dateReturned.toLocaleDateString()} — ${refundable.toFixed(2)}
               </Badge>
               <SavedBadge show={savedSection === "return"} />
             </div>

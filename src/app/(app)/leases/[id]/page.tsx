@@ -17,6 +17,7 @@ import {
 } from "@/lib/actions/leases";
 import { getActiveConnection, listProjectFolders, matchesUnitFolder } from "@/lib/dropbox";
 import { buildLeaseMergeFields, projectLegalEntityName, unitPremises } from "@/lib/lease-document";
+import { monthStart } from "@/lib/finance";
 
 export default async function LeaseDetailPage({
   params,
@@ -53,6 +54,26 @@ export default async function LeaseDetailPage({
     orderBy: { startDate: "desc" },
     include: { tenants: { include: { tenant: true } } },
   });
+
+  // Every Security deposit retained entry from this lease's own tenancy
+  // (the Rent tab's month-end screen) — so the deposit panel's Refundable
+  // figure already accounts for money taken from the deposit mid-tenancy,
+  // without it having to be re-entered by hand as a deduction too. Scoped
+  // to this lease's own start/end (ongoing if periodic or still-current),
+  // not the unit's whole history, so a prior or later tenant's own
+  // retentions in the same unit never get attributed to this deposit.
+  const retainedViaRentThisTenancy = lease.securityDeposit
+    ? await prisma.depositRetention.findMany({
+        where: {
+          unitId: lease.unitId,
+          month: {
+            gte: monthStart(lease.startDate),
+            ...(lease.periodic || !lease.endDate ? {} : { lte: monthStart(lease.endDate) }),
+          },
+        },
+      })
+    : [];
+  const retainedViaRent = retainedViaRentThisTenancy.reduce((s, d) => s + Number(d.amount), 0);
 
   const updateWithId = updateLease.bind(null, id);
   const uploadWithId = uploadLeaseDocument.bind(null, id);
@@ -217,6 +238,7 @@ export default async function LeaseDetailPage({
         leaseId={lease.id}
         deposit={lease.securityDeposit}
         monthlyRent={Number(lease.rentAmount)}
+        retainedViaRent={retainedViaRent}
         // A periodic lease has no real end date to count 10 days from, even
         // if one's still sitting on the record (e.g. left over from before
         // it was marked periodic) — same "periodic overrides endDate" rule
