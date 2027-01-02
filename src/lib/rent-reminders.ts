@@ -109,3 +109,30 @@ export async function removeEmptyFutureCharges(): Promise<number> {
   });
   return result.count;
 }
+
+// Clears out unpaid charges left behind for a lease that's since been
+// marked ended — e.g. a charge created automatically while a tenant was
+// still considered active, where the lease record is only updated
+// afterward (end date set, periodic turned off) to reflect that they'd
+// actually already moved out. Checked against isLeaseActiveOn using each
+// charge's own period, not today's date, so a charge for a month the
+// lease genuinely was active for (even if it's since ended) is never
+// touched. Only ever removes a charge with nothing real recorded against
+// it, same safety as removeEmptyFutureCharges above — a charge that was
+// actually paid is a real historical record and stays no matter what the
+// lease looks like today. Safe to run on every load.
+export async function removeStaleChargesForEndedLeases(): Promise<number> {
+  const unpaid = await prisma.rentPayment.findMany({
+    where: { paidDate: null, amountPaid: null },
+    include: { lease: true },
+  });
+  const staleIds = unpaid
+    .filter((p) => {
+      const asOf = new Date(p.period.getTime() + 12 * 60 * 60 * 1000);
+      return !isLeaseActiveOn(p.lease, asOf);
+    })
+    .map((p) => p.id);
+  if (staleIds.length === 0) return 0;
+  const result = await prisma.rentPayment.deleteMany({ where: { id: { in: staleIds } } });
+  return result.count;
+}

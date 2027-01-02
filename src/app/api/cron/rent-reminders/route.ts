@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ensureCurrentPeriodPayments } from "@/lib/rent-reminders";
+import { ensureCurrentPeriodPayments, removeStaleChargesForEndedLeases } from "@/lib/rent-reminders";
 
 // Meant to be hit once a day by an external scheduler (a GitHub Actions
 // cron workflow — see .github/workflows/rent-reminders.yml — rather than
@@ -24,7 +24,8 @@ export async function GET(req: NextRequest) {
 
   try {
     const created = await ensureCurrentPeriodPayments();
-    return NextResponse.json({ ok: true, periodsCreated: created });
+    const staleRemoved = await removeStaleChargesForEndedLeases();
+    return NextResponse.json({ ok: true, periodsCreated: created, staleChargesRemoved: staleRemoved });
   } catch (error) {
     return NextResponse.json(
       { ok: false, error: error instanceof Error ? error.message : String(error) },

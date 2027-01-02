@@ -3,7 +3,12 @@ import { Card, Table, Th, Td, Badge, EmptyState, LinkButton } from "@/components
 import { SubmitLink } from "@/components/submit-link";
 import { markRentPaid, markRentUnpaid, markAllRentPaidForPeriod } from "@/lib/actions/rent-payments";
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
-import { ensureCurrentPeriodPayments, removeEmptyFutureCharges, defaultRentPeriod } from "@/lib/rent-reminders";
+import {
+  ensureCurrentPeriodPayments,
+  removeEmptyFutureCharges,
+  removeStaleChargesForEndedLeases,
+  defaultRentPeriod,
+} from "@/lib/rent-reminders";
 import { isRentOverdue } from "@/lib/rules";
 import { formatMonth } from "@/lib/finance";
 import { requireOwnerPage } from "@/lib/require-owner";
@@ -26,6 +31,10 @@ export default async function RentPage({
   // hasn't run yet today — cheap and idempotent, safe to do on every load.
   await ensureCurrentPeriodPayments();
   await removeEmptyFutureCharges();
+  // Sweeps out any unpaid charge left behind for a lease that's since
+  // been marked ended (end date set, deposit returned, etc.) after that
+  // charge was already created — see its own comment in rent-reminders.ts.
+  await removeStaleChargesForEndedLeases();
 
   const projects = await prisma.projectEntity.findMany({ orderBy: { displayOrder: "asc" } });
   const currentPeriodIso = defaultRentPeriod().toISOString();
