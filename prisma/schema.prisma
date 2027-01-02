@@ -118,6 +118,7 @@ model Unit {
   unitExpenses         UnitExpense[]
   annualRents          UnitAnnualRent[]
   wasteRecyclingFees   WasteRecyclingFee[]
+  supplementalRents    UnitSupplementalRent[]
 
   @@index([projectEntityId])
   @@map("units")
@@ -574,6 +575,26 @@ model WasteRecyclingFee {
   @@unique([unitId, month])
   @@index([month])
   @@map("waste_recycling_fees")
+}
+
+// A tenant's monthly rent for an extra storage or garage space, on top of
+// their unit's own rent — category-keyed the same way UnitExpense is
+// (one table for multiple categories rather than a model each), entered
+// only for the one project that actually has storage/garage space to
+// rent out (see SUPPLEMENTAL_RENT_PROJECTS in finance.ts).
+model UnitSupplementalRent {
+  id        String   @id @default(cuid())
+  unitId    String
+  unit      Unit     @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  category  String
+  month     DateTime
+  amount    Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([unitId, month, category])
+  @@index([month])
+  @@map("unit_supplemental_rents")
 }
 
 // One row per unit each time the handyman replaces its furnace filter,

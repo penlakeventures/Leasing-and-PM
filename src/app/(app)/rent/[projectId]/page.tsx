@@ -15,7 +15,14 @@ import {
 import { SubmitButton } from "@/components/submit-button";
 import { ensureCurrentPeriodPayments, isLeaseActiveOn, defaultRentPeriod } from "@/lib/rent-reminders";
 import { recordMonthlyRent } from "@/lib/actions/rent-payments";
-import { monthStart, shiftMonth, formatMonth, WASTE_RECYCLING_FEE_PROJECTS } from "@/lib/finance";
+import {
+  monthStart,
+  shiftMonth,
+  formatMonth,
+  WASTE_RECYCLING_FEE_PROJECTS,
+  SUPPLEMENTAL_RENT_PROJECTS,
+  SUPPLEMENTAL_RENT_CATEGORIES,
+} from "@/lib/finance";
 import { requireOwnerPage } from "@/lib/require-owner";
 import { NoEnterSubmit } from "@/components/no-enter-submit";
 import Link from "next/link";
@@ -43,6 +50,7 @@ export default async function ProjectRentPage({
   if (!project) notFound();
 
   const showWasteFee = WASTE_RECYCLING_FEE_PROJECTS.includes(project.internalName);
+  const showSupplementalRent = SUPPLEMENTAL_RENT_PROJECTS.includes(project.internalName);
 
   // Noon UTC on the 1st is safely inside the target calendar month in
   // every timezone, unlike the period marker itself (midnight UTC of the
@@ -105,10 +113,15 @@ export default async function ProjectRentPage({
     : [];
   const wasteFeeByUnit = new Map(wasteFees.map((f) => [f.unitId, Number(f.amount)]));
 
-  const depositRetentions = await prisma.depositRetention.findMany({
-    where: { month, unitId: { in: units.map((u) => u.id) } },
-  });
-  const depositRetainedByUnit = new Map(depositRetentions.map((d) => [d.unitId, Number(d.amount)]));
+  const supplementalRents = showSupplementalRent
+    ? await prisma.unitSupplementalRent.findMany({
+        where: { month, unitId: { in: units.map((u) => u.id) } },
+      })
+    : [];
+  // supplementalRentByUnit["unitId:category"] = amount
+  const supplementalRentByUnit = new Map(
+    supplementalRents.map((r) => [`${r.unitId}:${r.category}`, Number(r.amount)]),
+  );
 
   // Keyed by lease (sourceMonth = this month) — see RentPrepayment's own
   // comment in schema.prisma for why lease, not unit.
@@ -137,17 +150,17 @@ export default async function ProjectRentPage({
       <p className="text-sm text-neutral-500">
         Type in what was actually collected for each unit this period, then save once. A
         recurring furnace-filter fee goes in its own Filter fee box, not folded into Amount
-        collected.{showWasteFee && " Same for the waste/recycling contribution, shown only for this project."} Leaving a box blank or at $0 marks that charge unpaid (or clears that unit&apos;s
-        filter fee), even if it was recorded some other way before. Every unit in this project is
-        listed, even one with no active lease this period — shown with $0 due and a Vacant or
-        Lease expired status instead of disappearing from the list. Security deposit retained is
-        for damages/cleaning kept from the deposit instead of collected in cash — the net amount
-        transferred to the operating account, counted as income for the month but not folded into
-        Amount collected. Rent prepayment credits a different month automatically, for a payment
-        that doesn&apos;t belong to this period at all (most often a tenant&apos;s last month, paid
-        ahead of time) — to record a specific future month&apos;s rent paid early instead, go to
-        that month&apos;s own screen here (use Next, below) and enter it directly, same as any
-        other month.
+        collected.{showWasteFee && " Same for the waste/recycling contribution, shown only for this project."}
+        {showSupplementalRent &&
+          " Same for Storage rent and Garage rent, shown only for this project."} Leaving a box
+        blank or at $0 marks that charge unpaid (or clears that unit&apos;s filter fee), even if it
+        was recorded some other way before. Every unit in this project is listed, even one with no
+        active lease this period — shown with $0 due and a Vacant or Lease expired status instead
+        of disappearing from the list. Rent prepayment credits a different month automatically,
+        for a payment that doesn&apos;t belong to this period at all (most often a tenant&apos;s
+        last month, paid ahead of time) — to record a specific future month&apos;s rent paid early
+        instead, go to that month&apos;s own screen here (use Next, below) and enter it directly,
+        same as any other month.
       </p>
 
       <div className="flex items-center justify-between">
@@ -211,7 +224,8 @@ export default async function ProjectRentPage({
                     <Th>Amount collected</Th>
                     <Th>Filter fee</Th>
                     {showWasteFee && <Th>Waste/recycling</Th>}
-                    <Th>Security deposit retained</Th>
+                    {showSupplementalRent &&
+                      SUPPLEMENTAL_RENT_CATEGORIES.map((c) => <Th key={c.key}>{c.label}</Th>)}
                     <Th>Rent prepayment</Th>
                     <Th>Status</Th>
                   </tr>
@@ -301,25 +315,28 @@ export default async function ProjectRentPage({
                             )}
                           </Td>
                         )}
-                        <Td>
-                          {r.activeLease ? (
-                            <Input
-                              name={`depositRetained-${r.activeLease.id}`}
-                              type="number"
-                              step="0.01"
-                              min={0}
-                              autoComplete="off"
-                              placeholder="$0"
-                              defaultValue={
-                                depositRetainedByUnit.get(r.unit.id)
-                                  ? String(depositRetainedByUnit.get(r.unit.id))
-                                  : ""
-                              }
-                            />
-                          ) : (
-                            "—"
-                          )}
-                        </Td>
+                        {showSupplementalRent &&
+                          SUPPLEMENTAL_RENT_CATEGORIES.map((c) => (
+                            <Td key={c.key}>
+                              {r.activeLease ? (
+                                <Input
+                                  name={`supplementalRent-${c.key}-${r.activeLease.id}`}
+                                  type="number"
+                                  step="0.01"
+                                  min={0}
+                                  autoComplete="off"
+                                  placeholder="$0"
+                                  defaultValue={
+                                    supplementalRentByUnit.get(`${r.unit.id}:${c.key}`)
+                                      ? String(supplementalRentByUnit.get(`${r.unit.id}:${c.key}`))
+                                      : ""
+                                  }
+                                />
+                              ) : (
+                                "—"
+                              )}
+                            </Td>
+                          ))}
                         <Td>
                           {r.activeLease ? (
                             <div className="flex flex-col gap-1">

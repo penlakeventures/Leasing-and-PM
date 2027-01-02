@@ -54,6 +54,7 @@ export default async function FinancialsPage({
     projectExpensesThisMonth,
     filterFeesThisMonth,
     wasteFeesThisMonth,
+    supplementalRentsThisMonth,
     depositRetentionsThisMonth,
     depositsThisMonth,
     trailingPayments,
@@ -63,6 +64,7 @@ export default async function FinancialsPage({
     trailingProjectExpenses,
     trailingFilterFees,
     trailingWasteFees,
+    trailingSupplementalRents,
     trailingDepositRetentions,
     allSettings,
     allFixedExpenseRates,
@@ -80,9 +82,15 @@ export default async function FinancialsPage({
     // Shaganappi31 only (see WASTE_RECYCLING_FEE_PROJECTS) — same income
     // treatment as Filter fees otherwise.
     prisma.wasteRecyclingFee.findMany({ where: { month }, include: { unit: true } }),
+    // Inglewood14 only (see SUPPLEMENTAL_RENT_PROJECTS) — Storage/Garage
+    // rent, same income treatment as Filter fees otherwise.
+    prisma.unitSupplementalRent.findMany({ where: { month }, include: { unit: true } }),
     // Net amount kept from a security deposit (for damages/cleaning) and
     // transferred to the project's operating account — real income for
-    // the month, same as Filter fees, even though it isn't rent.
+    // the month it was entered, same as Filter fees, even though it
+    // isn't rent. No longer has an entry point on the Rent tab (removed
+    // portfolio-wide), but historical rows are kept and still counted
+    // here for whatever month they were originally entered in.
     prisma.depositRetention.findMany({ where: { month }, include: { unit: true } }),
     // "Receipt (Return) of Security Deposits" — a cash-flow line the old
     // spreadsheet tracks separately from Net income, not folded into
@@ -106,6 +114,7 @@ export default async function FinancialsPage({
     prisma.projectVariableExpense.findMany({ where: { month: { gte: trailingStart, lte: month } } }),
     prisma.filterFee.findMany({ where: { month: { gte: trailingStart, lte: month } } }),
     prisma.wasteRecyclingFee.findMany({ where: { month: { gte: trailingStart, lte: month } } }),
+    prisma.unitSupplementalRent.findMany({ where: { month: { gte: trailingStart, lte: month } } }),
     prisma.depositRetention.findMany({ where: { month: { gte: trailingStart, lte: month } } }),
     prisma.financialSettings.findMany(),
     // Fetched in full, not just this month/trailing window — the most
@@ -163,6 +172,12 @@ export default async function FinancialsPage({
     wasteFeeByProject.set(key, (wasteFeeByProject.get(key) ?? 0) + Number(f.amount));
   }
 
+  const supplementalRentByProject = new Map<string, number>();
+  for (const r of supplementalRentsThisMonth) {
+    const key = r.unit.projectEntityId;
+    supplementalRentByProject.set(key, (supplementalRentByProject.get(key) ?? 0) + Number(r.amount));
+  }
+
   const depositRetainedByProject = new Map<string, number>();
   for (const d of depositRetentionsThisMonth) {
     const key = d.unit.projectEntityId;
@@ -190,6 +205,7 @@ export default async function FinancialsPage({
       (incomeByProject.get(project.id) ?? 0) +
       (filterFeeByProject.get(project.id) ?? 0) +
       (wasteFeeByProject.get(project.id) ?? 0) +
+      (supplementalRentByProject.get(project.id) ?? 0) +
       (depositRetainedByProject.get(project.id) ?? 0) +
       Number(expenseRow?.otherIncome ?? 0);
     const fixedExpense = totalFixedExpense(fixedRatesByProject.get(project.id) ?? [], month);
@@ -218,6 +234,7 @@ export default async function FinancialsPage({
     trailingExpenses.reduce((s, e) => s + Number(e.otherIncome), 0) +
     trailingFilterFees.reduce((s, f) => s + Number(f.amount), 0) +
     trailingWasteFees.reduce((s, f) => s + Number(f.amount), 0) +
+    trailingSupplementalRents.reduce((s, r) => s + Number(r.amount), 0) +
     trailingDepositRetentions.reduce((s, d) => s + Number(d.amount), 0);
   const trailingExpensesTotal =
     trailingExpenses.reduce((s, e) => s + totalExpense(e), 0) +
@@ -236,9 +253,9 @@ export default async function FinancialsPage({
           <SavedBadge show={saved === "1"} />
         </div>
         <p className="mt-1 max-w-2xl text-sm text-neutral-500">
-          Rental income, Filter fees, Waste/recycling contributions, and Security deposit retained
-          below are pulled straight from Rent — nothing to type in there. Other income (anything
-          else that isn&apos;t rent), expenses, and Utility Contribution to Town are entered once a
+          Rental income, Filter fees, Waste/recycling contributions, and Storage/Garage rent below
+          are pulled straight from Rent — nothing to type in there. Other income (anything else
+          that isn&apos;t rent), expenses, and Utility Contribution to Town are entered once a
           month, per project, and Net income is computed for you.
         </p>
       </div>
@@ -279,8 +296,9 @@ export default async function FinancialsPage({
           <h2 className="text-sm font-semibold text-neutral-900">By project — {formatMonth(month)}</h2>
           <span className="text-xs text-green-700">
             Income = Rent + Filter fees + Waste/recycling contributions (Shaganappi31 only) +
-            Security deposit retained (all auto-filled) + Other income. Expenses include Mortgage,
-            Property tax, and Insurance (fixed, auto-filled — set on the Portfolio snapshot).
+            Storage/Garage rent (Inglewood14 only) + any historical Security deposit retained
+            entries (all auto-filled) + Other income. Expenses include Mortgage, Property tax, and
+            Insurance (fixed, auto-filled — set on the Portfolio snapshot).
           </span>
         </div>
         <p className="mb-3 text-sm text-neutral-500">

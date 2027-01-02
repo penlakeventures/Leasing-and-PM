@@ -9,6 +9,7 @@ import {
   FIXED_EXPENSE_CATEGORIES,
   UNIT_EXPENSE_CATEGORIES,
   VARIABLE_EXPENSE_CATEGORIES,
+  SUPPLEMENTAL_RENT_CATEGORIES,
   fixedExpenseAmount,
   fiscalYearEndFor,
   fiscalYearMonths,
@@ -50,6 +51,7 @@ export default async function AnnualReportPage({
     projectExpenses,
     filterFees,
     wasteFees,
+    supplementalRents,
     depositRetentions,
     deposits,
     fixedRates,
@@ -82,6 +84,10 @@ export default async function AnnualReportPage({
       include: { unit: true },
     }),
     prisma.wasteRecyclingFee.findMany({
+      where: { unit: { projectEntityId: projectId }, month: { gte: fyStart, lt: fyEndExclusive } },
+      include: { unit: true },
+    }),
+    prisma.unitSupplementalRent.findMany({
       where: { unit: { projectEntityId: projectId }, month: { gte: fyStart, lt: fyEndExclusive } },
       include: { unit: true },
     }),
@@ -194,6 +200,23 @@ export default async function AnnualReportPage({
     wasteFeeUnitLabel.set(f.unitId, f.unit.unitNumber);
   }
 
+  // supplementalRent[categoryKey][unitId][monthKey] = amount — same
+  // sparse-rows idea as unitExpenseByCategory above, for Inglewood14's
+  // Storage/Garage rent (see SUPPLEMENTAL_RENT_PROJECTS); naturally
+  // empty for every other project, so no project-name check is needed
+  // here. An income stream, not an expense, unlike UnitExpense.
+  const supplementalRentByCategory = new Map<string, Map<string, Map<string, number>>>();
+  const supplementalRentUnitLabel = new Map<string, string>();
+  for (const r of supplementalRents) {
+    const key = monthKey(r.month);
+    const byUnit = supplementalRentByCategory.get(r.category) ?? new Map<string, Map<string, number>>();
+    const byMonth = byUnit.get(r.unitId) ?? new Map<string, number>();
+    byMonth.set(key, Number(r.amount));
+    byUnit.set(r.unitId, byMonth);
+    supplementalRentByCategory.set(r.category, byUnit);
+    supplementalRentUnitLabel.set(r.unitId, r.unit.unitNumber);
+  }
+
   // depositRetention[unitId][monthKey] = amount — same sparse-rows idea as
   // filterFee above; also an income stream, for the same reason (the net
   // amount transferred to the operating account, not the tenant's cash).
@@ -229,11 +252,23 @@ export default async function AnnualReportPage({
     const rentTotal = units.reduce((s, u) => s + (income.get(u.id)?.get(key) ?? 0), 0);
     const filterFeeTotal = units.reduce((s, u) => s + (filterFee.get(u.id)?.get(key) ?? 0), 0);
     const wasteFeeTotal = units.reduce((s, u) => s + (wasteFee.get(u.id)?.get(key) ?? 0), 0);
+    const supplementalRentTotal = SUPPLEMENTAL_RENT_CATEGORIES.reduce((sum, c) => {
+      const byUnit = supplementalRentByCategory.get(c.key);
+      if (!byUnit) return sum;
+      return sum + units.reduce((s, u) => s + (byUnit.get(u.id)?.get(key) ?? 0), 0);
+    }, 0);
     const depositRetentionTotal = units.reduce(
       (s, u) => s + (depositRetention.get(u.id)?.get(key) ?? 0),
       0,
     );
-    return rentTotal + filterFeeTotal + wasteFeeTotal + depositRetentionTotal + (otherIncome.get(key) ?? 0);
+    return (
+      rentTotal +
+      filterFeeTotal +
+      wasteFeeTotal +
+      supplementalRentTotal +
+      depositRetentionTotal +
+      (otherIncome.get(key) ?? 0)
+    );
   });
   const totalExpenseByMonth = months.map((m, i) => {
     const key = monthKeys[i];
@@ -345,6 +380,29 @@ export default async function AnnualReportPage({
                 ))}
               </>
             )}
+            {SUPPLEMENTAL_RENT_CATEGORIES.map((c) => {
+              const byUnit = supplementalRentByCategory.get(c.key);
+              const unitIds = byUnit ? [...byUnit.keys()] : [];
+              if (unitIds.length === 0) return null;
+              return (
+                <Fragment key={c.key}>
+                  <tr>
+                    <Td className="pl-6 font-medium">{c.label}</Td>
+                    {months.map((m) => (
+                      <Td key={monthKey(m) + c.key} />
+                    ))}
+                  </tr>
+                  {unitIds.map((unitId) => (
+                    <tr key={unitId}>
+                      <Td className="pl-12">{supplementalRentUnitLabel.get(unitId)}</Td>
+                      {monthKeys.map((key) => (
+                        <Td key={key}>{money(byUnit!.get(unitId)?.get(key) ?? 0)}</Td>
+                      ))}
+                    </tr>
+                  ))}
+                </Fragment>
+              );
+            })}
             {depositRetentionUnitIds.length > 0 && (
               <>
                 <tr>

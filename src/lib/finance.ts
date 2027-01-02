@@ -133,3 +133,15 @@ export const RENT_INCREASE_EXEMPT_PROJECTS = ["Killarney23", "Glenbrook30"];
 // screen only shows that column for a project in this list, rather than
 // portfolio-wide like the furnace-filter fee.
 export const WASTE_RECYCLING_FEE_PROJECTS = ["Shaganappi31"];
+
+// Only Inglewood14 has extra storage and garage space to rent out on top
+// of a unit's own rent — the Rent tab's per-project screen only shows
+// these columns for a project in this list. One table (UnitSupplemental
+// Rent) keyed by category, same pattern as UNIT_EXPENSE_CATEGORIES, so
+// adding another supplemental-rent type later doesn't need a migration.
+export const SUPPLEMENTAL_RENT_PROJECTS = ["Inglewood14"];
+
+export const SUPPLEMENTAL_RENT_CATEGORIES = [
+  { key: "storage", label: "Storage rent" },
+  { key: "garage", label: "Garage rent" },
+] as const;
